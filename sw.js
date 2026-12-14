@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v24';
+const CACHE = 'zs-v30';
 const ASSETS = [
   './',
   './index.html',
@@ -11,7 +11,11 @@ const ASSETS = [
   './manifest.webmanifest',
   './icons/icon-192.png',
   './icons/icon-512.png',
-  './icons/icon-maskable-512.png'
+  './icons/icon-maskable-512.png',
+  './sfx/engine.mp3',
+  './sfx/rain.mp3',
+  './sfx/crash.mp3',
+  './sfx/LICENSE.txt'
 ];
 
 self.addEventListener('install', e => {

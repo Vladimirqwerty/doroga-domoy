@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>Зомби-Песочница</title>
+<title>Дорога домой</title>
 <meta name="description" content="Мобильная песочница-выживалка: строй базу, копи энергию, переживай орды зомби.">
 <meta name="theme-color" content="#0b0f0d">
 <meta name="mobile-web-app-capable" content="yes">
@@ -27,12 +27,17 @@
       <span class="chip" id="killLabel">☠ 0</span>
     </div>
     <div class="tb-right">
-      <button class="icon-btn hidden" id="btnBike" title="Скутер">🚲</button>
+      <button class="icon-btn" id="btnInvToggle" title="Ресурсы">📦</button>
       <button class="icon-btn" id="btnSound" title="Звук">🔊</button>
       <button class="icon-btn" id="btnHelp" title="Помощь">?</button>
       <button class="icon-btn" id="btnMenu" title="Меню">☰</button>
     </div>
   </div>
+
+  <!-- р1.58: файловые звуки пролога — теги играют на любом протоколе (file:// включительно) -->
+  <audio id="sfxEngine" src="sfx/engine.mp3" preload="auto"></audio>
+  <audio id="sfxRain" src="sfx/rain.mp3" preload="auto"></audio>
+  <audio id="sfxCrash" src="sfx/crash.mp3" preload="auto"></audio>
 
   <div id="hudRow">
    <div id="hudLeft">
@@ -40,6 +45,7 @@
       <span class="chip sm" id="levelLabel">⭐ 1</span>
       <span class="chip sm" id="classLabel">🧑 Выживший</span>
       <span class="chip sm" id="regionLabel">📍 Руины города</span>
+      <span class="chip sm" id="stabChip">🫀 50</span>
       <span class="chip sm hidden" id="petLabel"></span>
       <span class="chip sm hidden" id="armorLabel"></span>
       <button class="chip sm tappable" id="noteChip" title="Записки выживших">📜 0/16</button>
@@ -47,7 +53,7 @@
     </div>
 
     <div id="meters">
-    <div class="meter">
+    <div class="meter" id="hpMeter">
       <div class="meter-row"><span>❤ Здоровье</span><span id="hpText">100</span></div>
       <div class="bar"><i id="hpFill" style="width:100%"></i></div>
     </div>
@@ -63,8 +69,11 @@
    </div>
    <div id="invBar"></div>
   </div>
-  <div id="tutHint" class="hidden"></div>
 </div>
+
+<div id="proTip" class="hidden"></div>
+<!-- р1.17: видимая строка задачи пролога (юзер не понимал, что делать) -->
+<div id="proObj" class="hidden"></div>
 
 <!-- ==================== УПРАВЛЕНИЕ ==================== -->
 <div id="controls">
@@ -108,7 +117,7 @@
 <!-- ==================== ОВЕРЛЕИ ===================== -->
 <div id="startOverlay" class="overlay">
   <div class="panel start">
-    <h1>🧟 Зомби-Песочница</h1>
+    <h1>🚗 Дорога домой</h1>
     <p class="lead">Строй убежище из подручных средств, собирай энергию и переживай ночные орды.</p>
     <div class="start-cols">
       <div class="start-left">
@@ -138,7 +147,9 @@
     <div class="row"><button class="ghost" id="btnSave">Сохранить</button></div>
     <div class="row"><button class="ghost danger" id="btnReset">Новая игра</button></div>
     <div class="row"><button class="ghost" id="btnMenuHelp">Как играть</button></div>
-    <div class="row"><button class="ghost" id="btnQuests">📋 Задания дня</button></div>
+    <div class="row"><button class="ghost" id="btnNpcs">👥 Люди</button></div>
+    <div class="row"><button class="ghost" id="btnResMenu">📦 Ресурсы</button></div>
+    <div class="row"><button class="ghost hidden" id="btnHutMap">🗺 Карта Лазарева</button></div>
     <div class="row"><button class="ghost" id="btnJournal">📜 Записки выживших</button></div>
   </div>
 </div>
@@ -159,18 +170,29 @@
       <li><b>🛵</b> Скутер: крафтится в кузне, кнопка 🚲 вверху включает ход (ест дерево).</li>
       <li><b>Энергия</b> — панели (день) + генератор (ночь) + аккумулятор. Постройки должны стоять вплотную, иначе сети разные.</li>
       <li><b>📜 Записки</b> — по карте валяются листки бумаги: тап по находке — прочитаешь чужую историю. С каждой главой мир рассказывает всё больше. Найденное хранится в «Записях» в меню.</li>
-      <li><b>🪙 Монеты</b> — падают с зомби, дают задания; лишний лут продай в «Персонаже» (кнопка 💰 у предмета).</li>
+      <li><b>🪙 Монеты</b> — падают с зомби; лишний лут продай в «Персонаже» (кнопка 💰 у предмета).</li>
       <li><b>💰 Торговцы</b> — 🪙-точки на миникарте. Сплав и Изотоп покупаются только у них — это материалы топ-построек.</li>
     </ul>
     <button class="cta" id="btnCloseHelp">Понятно</button>
   </div>
 </div>
 
-<div id="questsOverlay" class="overlay hidden">
-  <div class="panel">
-    <h2>📋 Задания дня</h2>
-    <div id="questList"></div>
-    <button class="cta" id="btnCloseQuests">Закрыть</button>
+<!-- ============== КАРТА МЕСТНОСТИ (переход в Акт 1, р1.20) ============== -->
+<div id="mapOverlay" class="overlay hidden">
+  <div class="map-frame">
+    <h2 class="map-title">Дорога домой</h2>
+    <div class="map-sub">Хижина — к северо-западу, за ручьём. Тапни по метке.</div>
+    <canvas id="mapCanvas" width="620" height="430"></canvas>
+    <button class="cta" id="btnCloseMap">Пока не идти</button>
+  </div>
+</div>
+
+<!-- ============== ИНТЕРЬЕР ХИЖИНЫ (р1.23) ============== -->
+<div id="houseOverlay" class="overlay hidden">
+  <div class="house-frame">
+    <h2 class="map-title">Хижина</h2>
+    <canvas id="houseCanvas" width="620" height="460"></canvas>
+    <button class="cta" id="btnExitHouse">Выйти наружу</button>
   </div>
 </div>
 
@@ -188,6 +210,19 @@
       <span class="paper-place" id="letterPlace"></span>
     </div>
     <button class="cta" id="btnCloseLetter">В архив</button>
+  </div>
+</div>
+
+<!-- ============== ПРОЛОГ: ДИАЛОГ/ХАБ ============== -->
+<div id="proOverlay" class="overlay hidden">
+  <div class="paper">
+    <div class="paper-head">
+      <span class="paper-chapter" id="proChapter"></span>
+      <span class="paper-date" id="proDate"></span>
+    </div>
+    <h3 class="paper-title" id="proTitle"></h3>
+    <div class="paper-body" id="proText"></div>
+    <div id="proChoices"></div>
   </div>
 </div>
 
@@ -215,6 +250,17 @@
   </div>
 </div>
 
+<!-- ==================== ЛЮДИ (Этап 3) ==================== -->
+<div id="npcsOverlay" class="overlay hidden">
+  <div class="wood" style="max-width:560px">
+    <span class="corner tl"></span><span class="corner tr"></span><span class="corner bl"></span><span class="corner br"></span>
+    <div class="sign"><h1>Люди</h1></div>
+    <div class="sub">Спутники живут у хаба и работают, пока ты рядом</div>
+    <div id="npcList"></div>
+    <div class="btnrow"><button class="woodbtn" id="btnCloseNpcs">Закрыть</button></div>
+  </div>
+</div>
+
 <!-- ==================== ПЕРСОНАЖ ==================== -->
 <div id="charOverlay" class="overlay hidden">
   <div class="panel">
@@ -224,6 +270,29 @@
     <div class="tiny">Сумка (<span id="charBagN">0</span>/<span id="charBagCap">12</span>):</div>
     <div id="charBag"></div>
     <button class="cta" id="btnCloseChar">Закрыть</button>
+  </div>
+</div>
+
+<!-- ==================== МЕДПУНКТ (Э4) ==================== -->
+<div id="medOverlay" class="overlay hidden">
+  <div class="panel">
+    <h2>🏥 Медпункт</h2>
+    <div class="tiny">Крафт препаратов:</div>
+    <button class="cta" id="btnCraftAntib">💊 Антибиотик</button>
+    <button class="cta" id="btnCraftSerum">💠 Сыворотка «Лазарь»</button>
+    <button class="cta" id="btnCraftMedkit">🩹 Аптечка</button>
+    <div class="tiny" style="margin-top:6px">Койки:</div>
+    <div id="medBeds"></div>
+    <button class="cta" id="btnCloseMed">Закрыть</button>
+  </div>
+</div>
+
+<!-- ==================== ЛАБОРАТОРИЯ (Э4) ==================== -->
+<div id="labOverlay" class="overlay hidden">
+  <div class="panel">
+    <h2>🔬 Лаборатория</h2>
+    <div id="labList"></div>
+    <button class="cta" id="btnCloseLab">Закрыть</button>
   </div>
 </div>
 

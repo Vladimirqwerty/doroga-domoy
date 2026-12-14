@@ -1,0 +1,12 @@
+Звуковые файлы пролога «Дорога домой» (doroga-domoy/sfx/):
+
+- engine.mp3 — Zvukogram «Звук двигателя Порше в работе» (00:04.8) —
+  https://zvukogram.com/mp3/77/the-sound-of-a-porsche-engine-in-operation.mp3
+- rain.mp3 — Zvukogram «Гроза и Проливной Дождь» (01:03) —
+  https://zvukogram.com/category/zvuki-dojdya/ (id 43394)
+- crash.mp3 — Zvukogram «Торможение, затем удар» (00:09) —
+  https://zvukogram.com/mp3/33/brake-then-hit.mp3
+
+Лицензия: zvukogram.com — «бесплатно для монтажа» (условия сайта; для публикации
+в Google Play на фазе M перепроверить условия по каждому файлу).
+Выбраны лично юзером по прослушке 2026-12-10.

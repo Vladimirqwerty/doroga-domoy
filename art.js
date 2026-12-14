@@ -1,5 +1,5 @@
 /* ============================================================
-   ART — графический модуль игры «Зомби-Песочница»
+   ART — графический модуль игры «Дорога домой»
    Объёмный top-down: текстуры земли, постройки с гранями и тенями,
    персонажи с анимацией, свет и атмосфера.
    ============================================================ */
@@ -125,7 +125,7 @@
   }
 
   /* ==================== ЗЕМЛЯ ==================== */
-  function paintGround(ctx, W, H, TILE, regionAt, rnd) {
+  function paintGround(ctx, W, H, TILE, regionAt, rnd, opts) {
     ctx.fillStyle = '#3b5739';
     ctx.fillRect(0, 0, W, H);
     // плотность деталей держим постоянной при изменении размера мира
@@ -145,6 +145,48 @@
 
     // --- локации (кроме города) мягкими блоками ---
     const step = TILE * 2;
+    /* р1.20: дикая глушь Акта 1 — без города и асфальта: мох, грунтовые тропы, валуны.
+       Рисуем свою землю и выходим — городские блоки/дороги не трогаем. */
+    if (opts && opts.wild) {
+      for (let i = 0; i < N(320); i++) {
+        const x = rnd() * W, y = rnd() * H, r2 = 40 + rnd() * 90;
+        ell(ctx, x, y, r2, r2 * 0.7, rnd() > 0.5 ? 'rgba(64,98,56,0.5)' : 'rgba(52,80,48,0.45)');
+      }
+      // поляны (светлее)
+      for (let i = 0; i < N(26); i++) {
+        const x = rnd() * W, y = rnd() * H, r2 = 90 + rnd() * 130;
+        ell(ctx, x, y, r2, r2 * 0.72, 'rgba(118,110,66,0.30)');
+      }
+      // грунтовые тропы — широкие кривые от края до края
+      ctx.strokeStyle = 'rgba(112,90,58,0.55)'; ctx.lineWidth = TILE * 0.9; ctx.lineCap = 'round';
+      for (let t = 0; t < 4; t++) {
+        const x0 = -40, y0 = rnd() * H, x1 = W + 40, y1 = rnd() * H;
+        const mx = W * (0.3 + rnd() * 0.4), my = rnd() * H;
+        ctx.beginPath(); ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+      }
+      ctx.lineWidth = TILE * 0.5; ctx.strokeStyle = 'rgba(126,102,64,0.35)';
+      for (let t = 0; t < 3; t++) {
+        const x0 = rnd() * W, y0 = -40, x1 = rnd() * W, y1 = H + 40;
+        const mx = rnd() * W, my = H * (0.3 + rnd() * 0.4);
+        ctx.beginPath(); ctx.moveTo(x0, y0);
+        ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      // ручей
+      ctx.strokeStyle = 'rgba(88,110,96,0.5)'; ctx.lineWidth = TILE * 0.5;
+      const by = H * (0.3 + rnd() * 0.4);
+      ctx.beginPath(); ctx.moveTo(-20, by);
+      ctx.bezierCurveTo(W * 0.3, by - 90, W * 0.6, by + 90, W + 20, by - 40); ctx.stroke();
+      // крап: трава, камешки, ветки
+      for (let i = 0; i < N(5200); i++) {
+        const x = rnd() * W, y = rnd() * H, v = rnd();
+        if (v > 0.72) rect(ctx, x, y, 2, 3, 'rgba(88,120,62,0.5)');
+        else if (v > 0.4) rect(ctx, x, y, 2, 2, 'rgba(58,86,50,0.45)');
+        else ell(ctx, x, y, 2 + rnd() * 3, 1.6 + rnd() * 2, 'rgba(92,88,72,0.4)');
+      }
+      return;
+    }
     for (let ty = 0; ty < H; ty += step) {
       for (let tx = 0; tx < W; tx += step) {
         const reg = regionAt(Math.floor((tx + step / 2) / TILE), Math.floor((ty + step / 2) / TILE));
@@ -418,6 +460,237 @@
         ell(ctx, x + TILE * 0.76, y + TILE * 0.5, 2.6, 2.6, '#e3c96b');
         break;
       }
+            case 'car_wreck': {
+        // р1.38: остов машины — реалистичный разбитый седан (в стиле новой машины из пролога):
+        // скруглённый кузов с гранями, смятая кабина со стойками, паутина трещин на стекле,
+        // погнутый бампер, разбитая фара-гнездо, колёса (одно отлетело), пар из-под капота,
+        // лужи масла и осколки — и дерево удара позади
+        const cxw = x + TILE * 0.5, cyw = y + TILE * 0.5;
+        const T = opt.time || 0;
+        softShadow(ctx, x + TILE * 0.5, y + TILE * 0.98, TILE * 0.62, TILE * 0.22, 0.42);
+        // --- дерево удара (справа-сзади от смятого носа) ---
+        const trX = cxw + TILE * 0.66, trBaseY = cyw + TILE * 0.14, trTopY = cyw - TILE * 0.72;
+        ctx.fillStyle = '#5d4a33';                                  // ствол
+        ctx.beginPath();
+        ctx.moveTo(trX - TILE * 0.07, trBaseY);
+        ctx.quadraticCurveTo(trX - TILE * 0.10, trBaseY - TILE * 0.42, trX - TILE * 0.04, trTopY);
+        ctx.lineTo(trX + TILE * 0.08, trTopY);
+        ctx.quadraticCurveTo(trX + TILE * 0.12, trBaseY - TILE * 0.40, trX + TILE * 0.08, trBaseY);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(60,40,25,.5)';                        // ссадина на стволе от удара
+        ell(ctx, trX - TILE * 0.02, trBaseY - TILE * 0.22, TILE * 0.05, TILE * 0.16, '#7a5a3a');
+        ctx.fillStyle = '#3f5b38';                                  // крона
+        ell(ctx, trX, trTopY - TILE * 0.18, TILE * 0.30, TILE * 0.22, '#3f5b38');
+        ell(ctx, trX - TILE * 0.18, trTopY - TILE * 0.04, TILE * 0.19, TILE * 0.15, '#46653f');
+        ell(ctx, trX + TILE * 0.16, trTopY - TILE * 0.06, TILE * 0.17, TILE * 0.14, '#355030');
+        ell(ctx, trX - TILE * 0.02, trTopY - TILE * 0.30, TILE * 0.15, TILE * 0.12, '#46653f');
+        // сломанная ветка свисает над смятым капотом
+        ctx.strokeStyle = '#5d4a33'; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.moveTo(trX - TILE * 0.05, trTopY + TILE * 0.08);
+        ctx.quadraticCurveTo(trX - TILE * 0.3, trTopY - TILE * 0.02, cxw + TILE * 0.05, cyw - TILE * 0.30);
+        ctx.stroke();
+        ctx.fillStyle = '#46653f';
+        ell(ctx, cxw + TILE * 0.06, cyw - TILE * 0.32, TILE * 0.08, TILE * 0.06, '#46653f');
+        // --- кузов: скруглённый, нос вмят в дерево ---
+        const bx = x - TILE * 0.14, by = y + TILE * 0.22, bw = TILE * 1.26, bh = TILE * 0.58;
+        // лужи масла/лужа дождя под машиной
+        ell(ctx, bx + bw * 0.6, by + bh + 7, 14, 4, 'rgba(20,24,26,.55)');
+        ell(ctx, bx + bw * 0.15, by + bh + 5, 9, 3, 'rgba(60,70,74,.35)');
+        // нижняя тень кузова
+        rect(ctx, bx + 2, by + bh * 0.62, bw - 4, bh * 0.38, '#2e3336');
+        // корпус: скруглённый, крыша смещена назад (нос подмят)
+        ctx.fillStyle = '#a8443c';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx + 2, by, bw - 4, bh, 6); else ctx.rect(bx + 2, by, bw - 4, bh);
+        ctx.fill();
+        ctx.strokeStyle = '#6d2f28'; ctx.lineWidth = 1.6;
+        if (ctx.roundRect) ctx.roundRect(bx + 2, by, bw - 4, bh, 6); ctx.stroke();
+        // объём кузова: блик по верхней кромке + тень по нижней
+        ctx.fillStyle = 'rgba(255,235,190,0.18)';
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx + 4, by + 2, bw - 8, bh * 0.22, 3); ctx.fill();
+        ctx.fillStyle = 'rgba(40,16,10,0.4)';
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx + 4, by + bh * 0.72, bw - 8, bh * 0.22, 3); ctx.fill();
+        // смятый капот: рёбра замятия сходят на нет к дереву
+        ctx.strokeStyle = '#7e352e'; ctx.lineWidth = 1.6;
+        for (let i = 0; i < 3; i++) {
+          ctx.beginPath();
+          ctx.moveTo(bx + bw * (0.55 + i * 0.1), by + bh * 0.18);
+          ctx.quadraticCurveTo(bx + bw * (0.7 + i * 0.08), by + bh * 0.4, bx + bw * (0.62 + i * 0.1), by + bh * 0.8);
+          ctx.stroke();
+        }
+        ell(ctx, bx + bw * 0.78, by + bh * 0.42, bw * 0.07, bh * 0.16, '#7e352e');   // вмятина
+        ell(ctx, bx + bw * 0.68, by + bh * 0.66, bw * 0.05, bh * 0.10, '#6d2f28');
+        // кабина: смята, со стойками
+        ctx.fillStyle = '#b8574c';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx + bw * 0.14, by - bh * 0.5, bw * 0.52, bh * 0.62, 4); else ctx.rect(bx + bw * 0.14, by - bh * 0.5, bw * 0.52, bh * 0.62);
+        ctx.fill();
+        ctx.strokeStyle = '#6d2f28'; ctx.lineWidth = 1.6;
+        if (ctx.roundRect) ctx.roundRect(bx + bw * 0.14, by - bh * 0.5, bw * 0.52, bh * 0.62, 4); ctx.stroke();
+        // лобовое стекло — треснувшее (паутина трещин)
+        ctx.fillStyle = '#20262b';
+        ctx.beginPath();
+        if (ctx.roundRect) ctx.roundRect(bx + bw * 0.30, by - bh * 0.44, bw * 0.26, bh * 0.5, 3); else ctx.rect(bx + bw * 0.30, by - bh * 0.44, bw * 0.26, bh * 0.5);
+        ctx.fill();
+        ctx.strokeStyle = '#9fb2b8'; ctx.lineWidth = 1;
+        for (let i = 0; i < 5; i++) {                               // трещины-лучи
+          const ang = 0.6 + i * 1.15;
+          ctx.beginPath(); ctx.moveTo(bx + bw * 0.43, by - bh * 0.2);
+          ctx.lineTo(bx + bw * 0.43 + Math.cos(ang) * TILE * 0.11, by - bh * 0.2 + Math.sin(ang) * TILE * 0.09);
+          ctx.stroke();
+        }
+        ell(ctx, bx + bw * 0.43, by - bh * 0.2, 2.5, 2, 'rgba(159,178,184,0.5)');   // точка удара
+        // заднее стекло целое, с отсветом
+        ctx.fillStyle = '#262c31';
+        ctx.beginPath(); if (ctx.roundRect) ctx.roundRect(bx + bw * 0.17, by - bh * 0.4, bw * 0.1, bh * 0.44, 2); ctx.fill();
+        ctx.fillStyle = 'rgba(190,220,230,0.3)';
+        ctx.fillRect(bx + bw * 0.185, by - bh * 0.36, 2, bh * 0.32);
+        // стойки кабины
+        rect(ctx, bx + bw * 0.14, by - bh * 0.5, 4, bh * 0.6, '#6d2f28');
+        rect(ctx, bx + bw * 0.6, by - bh * 0.5, 4, bh * 0.58, '#6d2f28');
+        // дверь водителя — распахнута (выбил её после удара)
+        ctx.fillStyle = '#8a3a33';
+        ctx.beginPath();
+        ctx.moveTo(bx + bw * 0.22, by + bh * 0.62);
+        ctx.lineTo(bx + bw * 0.10, by + bh * 1.12);                 // распахнута вниз-влево
+        ctx.lineTo(bx + bw * 0.30, by + bh * 1.12);
+        ctx.lineTo(bx + bw * 0.34, by + bh * 0.64);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = '#c9a86a';
+        rect(ctx, bx + bw * 0.30, by + bh * 0.95, 4, 3, '#c9a86a');  // ручка двери
+        // погнутый передний бампер (оторван, висит)
+        ctx.fillStyle = '#5a2620';
+        ctx.beginPath();
+        ctx.moveTo(bx + bw * 0.62, by + bh * 0.9);
+        ctx.quadraticCurveTo(bx + bw * 0.86, by + bh * 1.06, bx + bw * 0.98, by + bh * 0.86);
+        ctx.lineTo(bx + bw * 0.94, by + bh * 1.02);
+        ctx.quadraticCurveTo(bx + bw * 0.84, by + bh * 1.12, bx + bw * 0.64, by + bh * 1.02);
+        ctx.closePath(); ctx.fill();
+        // разбитая фара — тёмное гнездо с осколками
+        ctx.fillStyle = '#1c2226';
+        ell(ctx, bx + bw * 0.82, by + bh * 0.3, 6, 4, '#1c2226');
+        ctx.fillStyle = 'rgba(190,220,230,0.5)';
+        for (let i = 0; i < 4; i++) rect(ctx, bx + bw * 0.78 + i * 3, by + bh * 0.26 + (i % 2) * 3, 1.6, 1.6, 'rgba(190,220,230,0.55)');
+        // колёса: переднее сошло с диска, заднее повернуто
+        ell(ctx, bx + bw * 0.86, by + bh + 1, TILE * 0.10, TILE * 0.06, '#20262a');
+        ell(ctx, bx + bw * 0.18, by + bh, TILE * 0.10, TILE * 0.06, '#20262a');
+        ell(ctx, bx + bw * 1.06, by + bh * 0.78, TILE * 0.11, TILE * 0.07, '#1c2226');   // отлетевшее колесо
+        ell(ctx, bx + bw * 1.06, by + bh * 0.78, TILE * 0.045, TILE * 0.03, '#3a4046');  // диск
+        // осколки стекла на асфальте
+        ctx.fillStyle = 'rgba(159,178,184,.8)';
+        for (let i = 0; i < 7; i++) {
+          const sx2 = bx + bw * 0.5 + Math.sin(i * 2.7) * bw * 0.3, sy2 = by + bh + 3 + Math.cos(i * 1.9) * 5;
+          ctx.fillRect(sx2, sy2, 2, 2);
+        }
+        // пар из-под смятого капота — живой, тянется вверх (р1.38)
+        for (let i = 0; i < 3; i++) {
+          const ph = ((T * 0.4 + i * 0.33) % 1);
+          const py2 = cyw - TILE * 0.34 - ph * TILE * 0.9;
+          const px2 = cxw + TILE * 0.1 + Math.sin(T * 1.4 + i * 2) * 2.5;
+          const pr2 = 3 + ph * 7;
+          ell(ctx, px2, py2, pr2, pr2 * 0.7, 'rgba(190,195,198,' + (0.3 * (1 - ph)).toFixed(3) + ')');
+        }
+        break;
+      }
+case 'hut': {
+        // р1.23: хижина-сруб — НОВАЯ БАЗА Акта 1, ещё крупнее (референс «Чёрный Стартатель»):
+        // спрайт ~4.1T на подложке 3×3, высокая крыша, крыльцо, окно, поленница, дымок
+        const bx = x - TILE * 1.55, by = y - TILE * 0.7;   // левый верх дома
+        const bw = TILE * 4.1, bh = TILE * 2.1;
+        softShadow(ctx, bx + bw * 0.5, by + bh + TILE * 0.3, bw * 0.5, TILE * 0.28, 0.45);
+        // сруб: бревенчатая стена
+        ctx.fillStyle = '#6f5538';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#56412b'; ctx.lineWidth = 2.6;           // горизонтальные брёвна
+        for (let i = 0; i < 10; i++) {
+          const ly = by + bh * (0.1 + i * 0.09);
+          ctx.beginPath(); ctx.moveTo(bx, ly);
+          ctx.lineTo(bx + bw, ly); ctx.stroke();
+          if (i % 3 === 1) ell(ctx, bx + bw * (0.18 + ((i * 29) % 60) / 100), ly - 2, 1.8, 1.3, '#3e2e1c');   // р1.40: сучки
+        }
+        /* р1.40: тень от козырька крыши на верхней стене */
+        ctx.fillStyle = 'rgba(24,14,6,0.35)';
+        ctx.fillRect(bx, by, bw, bh * 0.1);
+        ctx.strokeStyle = '#46351f'; ctx.lineWidth = 3.4;           // торцы брёвен (углы)
+        ctx.strokeRect(bx, by, bw, bh);
+        // высокая двускатная крыша со свесами — ЦЕЛЬНАЯ (р1.33: не было «дыры» у пика)
+        ctx.fillStyle = '#7d4c30';
+        ctx.beginPath();
+        ctx.moveTo(bx - TILE * 0.42, by + TILE * 0.14);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.5);
+        ctx.lineTo(bx + bw + TILE * 0.42, by + TILE * 0.14);
+        ctx.closePath(); ctx.fill();
+        // тень нижнего ската внутри крыши (без выхода за контур)
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(bx - TILE * 0.42, by + TILE * 0.14);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.5);
+        ctx.lineTo(bx + bw + TILE * 0.42, by + TILE * 0.14);
+        ctx.closePath(); ctx.clip();
+        ctx.fillStyle = 'rgba(40,22,10,0.28)';
+        ctx.beginPath();
+        ctx.moveTo(bx - TILE * 0.42, by + TILE * 0.14);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.1);
+        ctx.lineTo(bx + bw + TILE * 0.42, by + TILE * 0.14);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(255,235,190,0.10)';
+        ctx.fillRect(bx - TILE * 0.42, by + TILE * 0.02, bw + TILE * 0.84, TILE * 0.16);
+        ctx.restore();
+        ctx.strokeStyle = '#5c3824'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(bx - TILE * 0.42, by + TILE * 0.14);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.5); ctx.lineTo(bx + bw + TILE * 0.42, by + TILE * 0.14); ctx.stroke();
+        /* р1.40: гонты — ряды дранки на скатах (крыша не плоская заливка) */
+        ctx.strokeStyle = 'rgba(58,34,18,0.5)'; ctx.lineWidth = 1.5;
+        const pkY = by - TILE * 1.5, evY = by + TILE * 0.14;
+        for (let r2 = 1; r2 <= 3; r2++) {
+          const ry = pkY + (evY - pkY) * (r2 / 3.4);
+          const half = ((ry - pkY) / (evY - pkY)) * (bw * 0.5 + TILE * 0.42);
+          ctx.beginPath(); ctx.moveTo(bx + bw * 0.5 - half, ry); ctx.lineTo(bx + bw * 0.5 + half, ry); ctx.stroke();
+        }
+        /* р1.40: мох на скате */
+        ell(ctx, bx + bw * 0.2, by - TILE * 0.55, 6, 3, 'rgba(90,130,70,0.35)');
+        ell(ctx, bx + bw * 0.72, by - TILE * 0.9, 5, 2.5, 'rgba(90,130,70,0.3)');
+        // каменная труба; дым — ЖИВОЙ: поднимается, дрейфует по ветру, рассеивается (р1.35)
+        ctx.fillStyle = '#60605c';
+        ctx.fillRect(bx + bw * 0.72, by - TILE * 1.48, TILE * 0.34, TILE * 1.1);
+        ctx.fillStyle = '#4c4c48';
+        ctx.fillRect(bx + bw * 0.72, by - TILE * 1.48, TILE * 0.34, TILE * 0.16);
+        const ct = opt.time || 0;
+        for (let i = 0; i < 4; i++) {
+          const ph = ((ct * 0.28 + i * 0.25) % 1);                      // 0..1 цикл дымка
+          const sy2 = by - TILE * 1.62 - ph * TILE * 1.5;              // подъём
+          const sx2 = bx + bw * 0.79 + Math.sin(ct * 1.1 + i * 2.1) * 3 + ph * TILE * 0.55;   // дрейф вправо
+          const sr2 = TILE * (0.09 + ph * 0.16);                       // расширяется
+          const sa2 = 0.5 * (1 - ph) * (i === 0 ? 0.9 : 1);
+          ell(ctx, sx2, sy2, sr2, sr2 * 0.72, 'rgba(176,176,170,' + sa2.toFixed(3) + ')');
+        }
+        // тёплое окно с рамой-крестом
+        ctx.fillStyle = '#2a2118';
+        ctx.fillRect(bx + bw * 0.07, by + bh * 0.24, TILE * 0.86, TILE * 0.8);
+        ctx.fillStyle = 'rgba(240,192,90,.8)';
+        ctx.fillRect(bx + bw * 0.11, by + bh * 0.32, TILE * 0.66, TILE * 0.6);
+        ctx.strokeStyle = '#3e2e1c'; ctx.lineWidth = 3.5;
+        ctx.beginPath();
+        ctx.moveTo(bx + bw * 0.31, by + bh * 0.24); ctx.lineTo(bx + bw * 0.31, by + bh * 0.74);
+        ctx.moveTo(bx + bw * 0.07, by + bh * 0.5); ctx.lineTo(bx + bw * 0.55, by + bh * 0.5);
+        ctx.stroke();
+        // дверь в центре нижней стены
+        ctx.fillStyle = '#3a2b19';
+        ctx.fillRect(bx + bw * 0.5, by + bh * 0.36, TILE * 0.86, bh * 0.64 + TILE * 0.06);
+        ctx.strokeStyle = '#2a1e10'; ctx.lineWidth = 2.5;
+        ctx.strokeRect(bx + bw * 0.5, by + bh * 0.36, TILE * 0.86, bh * 0.64 + TILE * 0.06);
+        ctx.fillStyle = '#8a744a';
+        ctx.fillRect(bx + bw * 0.5 + TILE * 0.66, by + bh * 0.68, 5, 5);   // ручка
+        // крыльцо со ступеньками
+        ctx.fillStyle = '#55452e';
+        ctx.fillRect(bx + bw * 0.42, by + bh + TILE * 0.05, TILE * 1.06, TILE * 0.24);
+        ctx.fillRect(bx + bw * 0.46, by + bh + TILE * 0.05, TILE * 0.98, TILE * 0.12);
+        // поленница у правой стены
+        for (let i = 0; i < 4; i++) {
+          ell(ctx, bx + bw * 0.93 + i * 3, by + bh - TILE * (0.5 - i * 0.22), TILE * 0.2, TILE * 0.11, i % 2 ? '#7a5636' : '#6b4a2e');
+        }
+        break;
+      }
       case 'trap': {
         ell(ctx, x + TILE / 2, y + TILE / 2, TILE * 0.34, TILE * 0.3, 'rgba(18,16,20,0.75)');
         ctx.strokeStyle = '#c86adf'; ctx.lineWidth = 2;
@@ -534,6 +807,117 @@
         rect(ctx, x + TILE * 0.18, y + TILE * 0.3, 3, TILE * 0.14, '#b9c2c9');
         rect(ctx, x + TILE * 0.3, y + TILE * 0.32, TILE * 0.18, 3, '#8a6134');
         ell(ctx, x + TILE * 0.68, y + TILE * 0.34, 4, 4, '#c8a04a');
+        break;
+      }
+      case 'medpost': {   /* р1.44: полноценное здание 2×2 — сруб, крыша, крыльцо-тент, щит с крестом, каталка */
+        const bx = x - TILE * 0.12, by = y - TILE * 0.85;
+        const bw = TILE * 2.9, bh = TILE * 1.6;
+        softShadow(ctx, bx + bw * 0.5, by + bh + TILE * 0.22, bw * 0.48, TILE * 0.22, 0.42);
+        // сруб: бревенчатая стена (тон хижины)
+        ctx.fillStyle = '#6f5538';
+        ctx.fillRect(bx, by, bw, bh);
+        ctx.strokeStyle = '#56412b'; ctx.lineWidth = 2.2;
+        for (let i = 0; i < 7; i++) {
+          const ly = by + bh * (0.12 + i * 0.135);
+          ctx.beginPath(); ctx.moveTo(bx, ly); ctx.lineTo(bx + bw, ly); ctx.stroke();
+          if (i % 2 === 1) ell(ctx, bx + bw * (0.15 + ((i * 37) % 55) / 100), ly - 1.6, 1.5, 1.1, '#3e2e1c');
+        }
+        ctx.fillStyle = 'rgba(24,14,6,0.32)';
+        ctx.fillRect(bx, by, bw, bh * 0.11);
+        ctx.strokeStyle = '#46351f'; ctx.lineWidth = 3;
+        ctx.strokeRect(bx, by, bw, bh);
+        // двускатная крыша со свесами и дранкой
+        ctx.fillStyle = '#7d4c30';
+        ctx.beginPath();
+        ctx.moveTo(bx - TILE * 0.3, by + TILE * 0.12);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.15);
+        ctx.lineTo(bx + bw + TILE * 0.3, by + TILE * 0.12);
+        ctx.closePath(); ctx.fill();
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(bx - TILE * 0.3, by + TILE * 0.12);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.15);
+        ctx.lineTo(bx + bw + TILE * 0.3, by + TILE * 0.12);
+        ctx.closePath(); ctx.clip();
+        ctx.fillStyle = 'rgba(40,22,10,0.26)';
+        ctx.beginPath();
+        ctx.moveTo(bx - TILE * 0.3, by + TILE * 0.12);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 0.85);
+        ctx.lineTo(bx + bw + TILE * 0.3, by + TILE * 0.12);
+        ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.strokeStyle = '#5c3824'; ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.moveTo(bx - TILE * 0.3, by + TILE * 0.12);
+        ctx.lineTo(bx + bw * 0.5, by - TILE * 1.15); ctx.lineTo(bx + bw + TILE * 0.3, by + TILE * 0.12); ctx.stroke();
+        ctx.strokeStyle = 'rgba(58,34,18,0.5)'; ctx.lineWidth = 1.3;
+        const mpk = by - TILE * 1.15, mev = by + TILE * 0.12;
+        for (let r3 = 1; r3 <= 3; r3++) {
+          const ry = mpk + (mev - mpk) * (r3 / 3.4);
+          const half = ((ry - mpk) / (mev - mpk)) * (bw * 0.5 + TILE * 0.3);
+          ctx.beginPath(); ctx.moveTo(bx + bw * 0.5 - half, ry); ctx.lineTo(bx + bw * 0.5 + half, ry); ctx.stroke();
+        }
+        ell(ctx, bx + bw * 0.22, by - TILE * 0.4, 5, 2.5, 'rgba(90,130,70,0.32)');
+        // белый щит с красным крестом на фронтоне
+        ctx.fillStyle = '#efe9dc';
+        ctx.fillRect(bx + bw * 0.5 - TILE * 0.34, by + bh * 0.02, TILE * 0.68, TILE * 0.6);
+        ctx.strokeStyle = '#b8b0a0'; ctx.lineWidth = 2;
+        ctx.strokeRect(bx + bw * 0.5 - TILE * 0.34, by + bh * 0.02, TILE * 0.68, TILE * 0.6);
+        ctx.fillStyle = '#b8433a';
+        ctx.fillRect(bx + bw * 0.5 - TILE * 0.07, by + bh * 0.08, TILE * 0.14, TILE * 0.46);
+        ctx.fillRect(bx + bw * 0.5 - TILE * 0.22, by + bh * 0.2, TILE * 0.44, TILE * 0.13);
+        // тёплое окно: ночью светится — внутри кто-то дежурит
+        const night = opt.night;
+        ctx.fillStyle = night ? '#ffd98a' : '#2a2118';
+        ctx.fillRect(bx + bw * 0.1, by + bh * 0.3, TILE * 0.62, TILE * 0.62);
+        ctx.strokeStyle = '#3a2c1c'; ctx.lineWidth = 2;
+        ctx.strokeRect(bx + bw * 0.1, by + bh * 0.3, TILE * 0.62, TILE * 0.62);
+        ctx.beginPath(); ctx.moveTo(bx + bw * 0.1 + TILE * 0.31, by + bh * 0.3); ctx.lineTo(bx + bw * 0.1 + TILE * 0.31, by + bh * 0.3 + TILE * 0.62);
+        ctx.moveTo(bx + bw * 0.1, by + bh * 0.3 + TILE * 0.31); ctx.lineTo(bx + bw * 0.1 + TILE * 0.62, by + bh * 0.3 + TILE * 0.31); ctx.stroke();
+        if (night) {
+          const wg = ctx.createRadialGradient(bx + bw * 0.22, by + bh * 0.52, 2, bx + bw * 0.22, by + bh * 0.52, TILE * 0.9);
+          wg.addColorStop(0, 'rgba(255,214,140,0.35)'); wg.addColorStop(1, 'rgba(255,214,140,0)');
+          ctx.fillStyle = wg;
+          ctx.beginPath(); ctx.arc(bx + bw * 0.22, by + bh * 0.52, TILE * 0.9, 0, 6.2832); ctx.fill();
+        }
+        // дверь под тентом-крыльцом
+        ctx.fillStyle = '#4a3220';
+        ctx.fillRect(bx + bw * 0.66, by + bh * 0.34, TILE * 0.56, TILE * 0.9);
+        ctx.strokeStyle = '#33221c'; ctx.lineWidth = 2;
+        ctx.strokeRect(bx + bw * 0.66, by + bh * 0.34, TILE * 0.56, TILE * 0.9);
+        ell(ctx, bx + bw * 0.71, by + bh * 0.78, 2, 2, '#c8a04a');
+        // крыльцо-тент: столбики + полосатый навес
+        ctx.strokeStyle = '#46351f'; ctx.lineWidth = 3;
+        ctx.beginPath(); ctx.moveTo(bx + bw * 0.6, by + bh + 2); ctx.lineTo(bx + bw * 0.6, by + bh - TILE * 0.34);
+        ctx.moveTo(bx + bw + 2, by + bh + 2); ctx.lineTo(bx + bw + 2, by + bh - TILE * 0.34); ctx.stroke();
+        ctx.fillStyle = '#b8433a';
+        ctx.beginPath(); ctx.moveTo(bx + bw * 0.55, by + bh - TILE * 0.34);
+        ctx.lineTo(bx + bw + TILE * 0.08, by + bh - TILE * 0.34);
+        ctx.lineTo(bx + bw + TILE * 0.02, by + bh - TILE * 0.12);
+        ctx.lineTo(bx + bw * 0.54, by + bh - TILE * 0.12);
+        ctx.closePath(); ctx.fill();
+        ctx.fillStyle = 'rgba(240,232,214,0.85)';
+        for (let s3 = 0; s3 < 3; s3++) ctx.fillRect(bx + bw * (0.585 + s3 * 0.12), by + bh - TILE * 0.335, TILE * 0.06, TILE * 0.18);
+        // каталка-носилки у входа: рама + колёса + валик
+        ctx.strokeStyle = '#8d959b'; ctx.lineWidth = 2;
+        ctx.strokeRect(bx + bw * 1.04, by + bh * 0.62, TILE * 0.5, TILE * 0.16);
+        ell(ctx, bx + bw * 1.07, by + bh * 0.82, 3, 3, '#3a4046');
+        ell(ctx, bx + bw * 1.27, by + bh * 0.82, 3, 3, '#3a4046');
+        ell(ctx, bx + bw * 1.29, by + bh * 0.58, 5, 3.4, '#dfe5e8');
+        break;
+      }
+      case 'medpost_part': {   /* р1.44: блокиратор коллизии медпункта — невидим */
+        break;
+      }
+      case 'lab': {   /* Э4: стол с колбами, вытяжка, тёплый свет */
+        softShadow(ctx, x + TILE * 0.55, y + TILE * 0.92, TILE * 0.44, TILE * 0.2, 0.3);
+        rect(ctx, x + TILE * 0.08, y + TILE * 0.42, TILE * 0.84, TILE * 0.4, '#3c4a52');
+        rect(ctx, x + TILE * 0.08, y + TILE * 0.82, TILE * 0.84, D, '#2b363d');
+        rect(ctx, x + TILE * 0.08, y + TILE * 0.42, TILE * 0.84, 3, '#5c6d76');
+        // колбы с жидкостью
+        ell(ctx, x + TILE * 0.3, y + TILE * 0.34, 4, 5, '#7ee0d0');
+        ell(ctx, x + TILE * 0.44, y + TILE * 0.32, 3.5, 4.5, '#a7e05a');
+        ell(ctx, x + TILE * 0.58, y + TILE * 0.34, 4, 5, '#e0b062');
+        rect(ctx, x + TILE * 0.24, y + TILE * 0.36, TILE * 0.42, 3, '#8d959b');
         break;
       }
       case 'forge': {
@@ -677,6 +1061,10 @@
         ctx.beginPath(); ctx.arc(x + TILE * 0.72, y + TILE * 0.34, TILE * 0.42, 0, 6.2832); ctx.fill();
         break;
       }
+      /* р1.23: блокиратор коллизии большой хижины — невидим (дефолт рисовал серую клетку) */
+      case 'hut_part': {
+        break;
+      }
       default: {
         rect(ctx, x + 2, y + 2, TILE - 4, TILE - 4, '#8a8f94');
       }
@@ -731,33 +1119,59 @@
         ctx.strokeStyle = '#4a3421'; ctx.lineWidth = 2.2;
         ctx.beginPath(); ctx.moveTo(x - 1, y - 9); ctx.lineTo(x - 8, y - 16); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x + 1, y - 12); ctx.lineTo(x + 8, y - 17); ctx.stroke();
-        // крона: три яруса, верх раскачивается сильнее
-        const dark = hurt > 0.55 ? '#2f5529' : '#376b32';
-        const mid = hurt > 0.55 ? '#3c6835' : '#4a8a41';
-        const light = hurt > 0.55 ? '#4d7a40' : '#61a552';
-        ell(ctx, x + 1 + sw * 0.7, y - 14, 16.5, 12.5, shade(dark, -0.10));
-        ell(ctx, x - 7.5 + sw * 1.6, y - 19.5, 11.5, 10, mid);
-        ell(ctx, x + 7.5 + sw * 1.6, y - 18.5, 10.5, 9, mid);
-        ell(ctx, x - 1.5 + sw * 2.3, y - 25.5, 10.2, 8.2, light);
-        ell(ctx, x + 5 + sw * 2.3, y - 22.5, 6.4, 5.4, shade(light, 0.07));
-        // солнечный блик и «дырки» в листве
-        ell(ctx, x - 6.5 + sw * 2.7, y - 28, 5, 3.4, 'rgba(190,232,142,0.42)');
-        ell(ctx, x + 2.5 + sw * 1.9, y - 16.5, 2.4, 1.7, 'rgba(18,34,18,0.22)');
-        ell(ctx, x - 9 + sw * 1.2, y - 16, 2, 1.5, 'rgba(18,34,18,0.18)');
+        // крона-ель (референс «Чёрный Стартатель»): ярусы лап с глубиной, верх качается сильнее
+        const dark = hurt > 0.55 ? '#2a4a24' : '#315b2b';
+        const mid = hurt > 0.55 ? '#3c6835' : '#41793a';
+        const light = hurt > 0.55 ? '#4d7a40' : '#54a04a';
+        for (let tier = 0; tier < 3; tier++) {
+          const ty = y - 7 - tier * 10.5;                 // низ яруса
+          const tw = 18 - tier * 4.6;                     // полуширина лапы
+          const sway = sw * (0.7 + tier * 0.55);
+          // задняя (тёмная) лапа
+          ctx.fillStyle = shade(dark, -0.08);
+          ctx.beginPath();
+          ctx.moveTo(x - tw - 2 + sway * 0.6, ty);
+          ctx.lineTo(x + tw + 2 + sway * 0.6, ty);
+          ctx.lineTo(x + sway * 1.4, ty - 14);
+          ctx.closePath(); ctx.fill();
+          // передняя (светлая) лапа
+          ctx.fillStyle = tier === 2 ? light : mid;
+          ctx.beginPath();
+          ctx.moveTo(x - tw + sway, ty);
+          ctx.lineTo(x + tw + sway, ty);
+          ctx.lineTo(x + sway * 1.6, ty - 12.5);
+          ctx.closePath(); ctx.fill();
+          // нижняя кромка лапы — тень
+          ctx.strokeStyle = 'rgba(16,30,16,0.35)'; ctx.lineWidth = 1.6;
+          ctx.beginPath(); ctx.moveTo(x - tw + sway, ty); ctx.lineTo(x + tw + sway, ty); ctx.stroke();
+        }
+        // верхушка и солнечный блик
+        ell(ctx, x + sw * 2.6, y - 40, 4.2, 5.5, light);
+        ell(ctx, x - 5 + sw * 2.2, y - 30, 4, 2.6, 'rgba(190,232,142,0.35)');
+        ell(ctx, x + 4 + sw * 1.4, y - 20, 2.2, 1.6, 'rgba(18,34,18,0.22)');
         break;
       }
       case 'bush': {
         const sw = opt.time ? windAt(x, y, opt.time) * 1.5 : 0;
         softShadow(ctx, x + 4, y + 5, 14, 6, 0.3);
-        ell(ctx, x + sw * 0.5, y - 1, 14, 11, '#4a7a2a');
+        // тёмная подушка-тень (объём снизу)
+        ell(ctx, x + sw * 0.4, y + 1, 15, 10, '#2f5220');
+        ell(ctx, x + sw * 0.5, y - 1, 14, 11, '#41722a');
         ell(ctx, x - 6 + sw * 0.9, y - 5, 9, 8, '#6ea83a');
         ell(ctx, x + 6 + sw * 0.9, y - 4, 8, 7, '#63a033');
         ell(ctx, x - 2 + sw * 1.4, y - 9, 6, 5, '#7fbb45');
+        // листики-капли поверх (фактура)
+        ctx.strokeStyle = 'rgba(28,52,20,0.4)'; ctx.lineWidth = 1;
+        for (let i = 0; i < 4; i++) {
+          const lx = x - 8 + i * 5 + sw, ly = y - 3 - (i % 2) * 4;
+          ctx.beginPath(); ctx.moveTo(lx, ly); ctx.lineTo(lx + 1.5, ly - 3.5); ctx.stroke();
+        }
         ell(ctx, x - 4 + sw * 1.4, y - 11, 2.6, 1.8, 'rgba(190,232,142,0.35)');
         const berry = hurt > 0.5 ? '#c96a6a' : '#c94f6a';
         ell(ctx, x + 4 + sw * 0.9, y - 6, 2, 2, berry);
         ell(ctx, x - 5 + sw * 0.9, y - 2, 2, 2, berry);
         ell(ctx, x + 1 + sw * 1.4, y - 10, 1.8, 1.8, berry);
+        ell(ctx, x + 4.6 + sw * 0.9, y - 6.6, 0.7, 0.7, 'rgba(255,220,220,0.7)');
         break;
       }
       case 'crate': {
@@ -894,6 +1308,9 @@
     const legTop = y - 10.5 * s, legBot = y - 1.8 * s;
     rect(ctx, x - 5.4 * s + step, legTop, 4.2 * s, legBot - legTop, shade(pants, -0.18));
     rect(ctx, x + 1.2 * s - step, legTop, 4.2 * s, legBot - legTop, pants);
+    /* р1.40: тень под коленом — нога объёмная, а не палка */
+    rect(ctx, x - 5.4 * s + step, legTop + 4.4 * s, 4.2 * s, 1.8 * s, 'rgba(0,0,0,0.16)');
+    rect(ctx, x + 1.2 * s - step, legTop + 4.4 * s, 4.2 * s, 1.8 * s, 'rgba(0,0,0,0.16)');
     const boot = shade(pants, -0.52);
     rect(ctx, x - 5.9 * s + step, legBot - 2.6 * s, 5.2 * s, 2.8 * s, boot);
     rect(ctx, x + 0.9 * s - step, legBot - 2.6 * s, 5.2 * s, 2.8 * s, shade(boot, 0.14));
@@ -926,6 +1343,15 @@
     ctx.quadraticCurveTo(x - 6.4 * s, tBot, x - 7.4 * s, tTop + 3.4 * s);
     ctx.closePath();
     ctx.fill();
+    // р1.25: тёмная обводка силуэта — человек читается на любой земле
+    ctx.strokeStyle = shade(jacket, -0.5); ctx.lineWidth = 1.1 * s;
+    ctx.stroke();
+    // р1.40: рим-свет на плечах + вертикальные складки куртки (объём ткани)
+    ctx.strokeStyle = 'rgba(255,235,190,0.22)'; ctx.lineWidth = 1 * s;
+    ctx.beginPath(); ctx.moveTo(x - 5.5 * s, tTop - 0.6 * s); ctx.quadraticCurveTo(x, tTop - 2 * s, x + 5.5 * s, tTop - 0.6 * s); ctx.stroke();
+    ctx.strokeStyle = shade(jacket, -0.3); ctx.lineWidth = 0.8 * s;
+    ctx.beginPath(); ctx.moveTo(x - 3.4 * s, tTop + 5 * s); ctx.lineTo(x - 4.2 * s, tBot - 2 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(x + 3.4 * s, tTop + 5 * s); ctx.lineTo(x + 4.2 * s, tBot - 2 * s); ctx.stroke();
     // воротник
     ctx.fillStyle = shade(jacket, -0.34);
     ctx.beginPath();
@@ -982,6 +1408,9 @@
       ctx.beginPath();
       ctx.arc(hx + fx * 1.5 * s, hy + fy * 1.5 * s, 5.1 * s, 0, 6.2832);
       ctx.fill();
+      /* р1.40: тень от бровей — лицо объёмное */
+      ctx.fillStyle = 'rgba(0,0,0,0.14)';
+      ctx.fillRect(hx - 4.4 * s, hy - 2.4 * s + fy * 1.2 * s, 8.8 * s, 1.5 * s);
       // чёлка
       if (!o.cap) {
         ctx.fillStyle = hair;
@@ -1114,6 +1543,13 @@
     if (!flash) {
       ctx.fillStyle = 'rgba(0,0,0,0.18)';
       for (let i = 0; i < 3; i++) ctx.fillRect(-6 * s + i * 5 * s, -3 * s, 2.6 * s, 4 * s);
+      /* р1.40: раны и гниль — заражённый выглядит больным */
+      ell(ctx, -3 * s, -9 * s, 2.4 * s, 1.6 * s, 'rgba(120,30,30,0.55)');
+      ell(ctx, 4.5 * s, -4 * s, 1.8 * s, 1.3 * s, 'rgba(90,20,20,0.5)');
+      ell(ctx, -5 * s, 2 * s, 1.4 * s, 1.1 * s, 'rgba(60,60,30,0.5)');
+      /* р1.40: рим-свет на горбе */
+      ctx.strokeStyle = 'rgba(190,230,150,0.25)'; ctx.lineWidth = 1 * s;
+      ctx.beginPath(); ctx.moveTo(-6 * s, -12.5 * s); ctx.quadraticCurveTo(0, -14.5 * s, 6 * s, -12.5 * s); ctx.stroke();
     }
     // вытянутые руки
     ctx.strokeStyle = flash ? '#ff5240' : P.skin;
@@ -1226,6 +1662,48 @@
         ctx.strokeStyle = '#98a1a8'; ctx.lineWidth = 1.2;
         ctx.strokeRect(6, 13, 28, 19);
         rect(ctx, 16, 9, 8, 5, '#98a1a8');
+        break;
+      }
+      /* р1.34: медикаменты — иконки вместо серого квадрата */
+      case 'bandage': {   // рулон бинта: белая скатка с хвостиком
+        softShadow(ctx, 20, 30, 13, 5, 0.3);
+        ctx.fillStyle = '#e8e4d8';
+        ctx.beginPath(); ctx.arc(19, 22, 9, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = '#f6f3ea';
+        ctx.beginPath(); ctx.arc(19, 22, 6.2, 0, 6.2832); ctx.fill();
+        ctx.fillStyle = '#cfc9b8';
+        ctx.beginPath(); ctx.arc(19, 22, 2.6, 0, 6.2832); ctx.fill();
+        // хвост бинта — лента вниз-вправо
+        ctx.fillStyle = '#e8e4d8';
+        ctx.beginPath();
+        ctx.moveTo(25, 26); ctx.quadraticCurveTo(31, 30, 28, 34); ctx.lineTo(33, 34);
+        ctx.quadraticCurveTo(34, 28, 27, 23); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#a89a80'; ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(19, 22, 9, 0, 6.2832); ctx.stroke();
+        // красный крестик-метка
+        rect(ctx, 17.4, 15.5, 3.2, 7, '#e4635a');
+        rect(ctx, 15.5, 17.4, 7, 3.2, '#e4635a');
+        break;
+      }
+      case 'painkiller': {   // пачка обезболивающего
+        softShadow(ctx, 20, 31, 13, 4, 0.3);
+        rect(ctx, 10, 14, 20, 18, '#d8dde2');
+        rect(ctx, 10, 14, 20, 5, '#eef1f4');
+        rect(ctx, 10, 26, 20, 6, '#b9c2c9');
+        ctx.strokeStyle = '#8a949c'; ctx.lineWidth = 1.2; ctx.strokeRect(10, 14, 20, 18);
+        rect(ctx, 13, 22, 14, 3.4, '#c96a5a');   // полоса-наклейка
+        rect(ctx, 13, 27, 10, 2.6, '#8a949c');
+        break;
+      }
+      case 'antibiotic': {   // флакон с крышкой
+        softShadow(ctx, 20, 31, 13, 4, 0.3);
+        rect(ctx, 14, 12, 12, 6, '#8a5540');
+        rect(ctx, 12, 18, 16, 15, '#c9a86a');
+        rect(ctx, 12, 18, 16, 5, '#d8b87c');
+        ctx.strokeStyle = '#8a6a3a'; ctx.lineWidth = 1.2; ctx.strokeRect(12, 18, 16, 15);
+        rect(ctx, 15, 24, 10, 5, '#e8e4d8');   // этикетка
+        rect(ctx, 18.4, 22, 3.2, 8, '#e4635a');
+        rect(ctx, 16.4, 24.4, 7.2, 3.2, '#e4635a');
         break;
       }
       case 'ammo_box': {
@@ -1592,10 +2070,224 @@
     ctx.restore();
   }
 
+  /* ==================== ПРОЛОГ: пропсы (тапаемые объекты) ==================== */
+  const PRO_EMOJI = { radio: '📻', phone: '📱', pass: '🪪', case: '🧰', glove: '📦', door: '🚪', lazarus: '🧍', lazCase: '🧳', lazSaved: '🧍' };
+  function drawProp(ctx, x, y, kind, o) {
+    const t = (o && o.time) || 0;
+    const bob = Math.sin(t * 2) * 2;
+    ell(ctx, x, y + 7, 9, 4, 'rgba(0,0,0,.35)');
+    if (o && o.glow) {
+      ctx.globalAlpha = .5; ell(ctx, x, y - 4, 16, 16, 'rgba(126,224,129,.18)'); ctx.globalAlpha = 1;
+    }
+    if (kind === 'lazarus') { drawLazarusSit(ctx, x, y, t); return; }
+    if (kind === 'lazSaved') {
+      /* р1.8: спасённый Лазарев — полноценный человечек у машины (эмодзи был невидим) */
+      drawHuman(ctx, x, y, { phase: t * 0.4, face: -1,
+        colors: { skin: '#c99b72', jacket: '#dfe6df', pants: '#4a5568', hair: '#8a8378' }, scale: 1.25 });
+      return;
+    }
+    ctx.font = '18px sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    ctx.fillText(PRO_EMOJI[kind] || '❓', x, y - 4 + bob);
+  }
+  function drawLazarusSit(ctx, x, y, t) {
+    // сидящий человек после удара: лужа, тело в халате, голова, вытянутая нога, рука — не «кокон»
+    const bob = Math.sin(t * 2.2) * 0.8;                     // едва заметное дыхание
+    ell(ctx, x + 3, y + 12, 15, 6, '#5a1e18');               // лужа крови
+    ell(ctx, x + 8, y + 13, 7, 3, '#7a2c22');                // потёк крови от ноги
+    // вытянутая нога (раненая) — от таза в сторону
+    ctx.fillStyle = '#4a5568';                               // штанина
+    ctx.beginPath(); ctx.ellipse(x + 11, y + 7 + bob, 12, 3.6, -0.25, 0, 7); ctx.fill();
+    ctx.fillStyle = '#3d4449';                               // ботинок
+    ell(ctx, x + 22, y + 4 + bob, 4, 3, '#3d4449');
+    // корпус в халате — наклонён вперёд
+    ctx.fillStyle = '#dfe6df';
+    ctx.beginPath(); ctx.moveTo(x - 8, y + 8 + bob);         // низ спины
+    ctx.quadraticCurveTo(x - 10, y - 10 + bob, x + 2, y - 13 + bob);   // спина вверх к плечам
+    ctx.quadraticCurveTo(x + 9, y - 11 + bob, x + 8, y + 6 + bob);     // грудь вниз
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#c9d3cc';                               // тень на халате
+    ctx.beginPath(); ctx.moveTo(x - 4, y + 6 + bob);
+    ctx.quadraticCurveTo(x - 5, y - 8 + bob, x + 1, y - 10 + bob);
+    ctx.quadraticCurveTo(x + 4, y - 4 + bob, x + 4, y + 6 + bob);
+    ctx.closePath(); ctx.fill();
+    // рука — держится за ногу
+    ctx.fillStyle = '#c99b72';
+    ctx.beginPath(); ctx.ellipse(x + 6, y + 1 + bob, 7, 2.6, -0.5, 0, 7); ctx.fill();
+    // голова: лицо + волосы, смотрит на игрока (вверх-влево)
+    ell(ctx, x - 4, y - 18 + bob, 5.2, 5.2, '#c99b72');
+    ell(ctx, x - 6, y - 20 + bob, 3.4, 2.4, '#6d6158');      // волосы
+    ell(ctx, x - 5.5, y - 17.5 + bob, 0.9, 0.9, '#3a3128');  // глаз
+    // стон-индикатор
+    const g = .5 + .5 * Math.sin(t * 3);
+    ctx.globalAlpha = .25 + .25 * g; ell(ctx, x - 4, y - 32 + bob, 4, 4, '#e4635a'); ctx.globalAlpha = 1;
+  }
+
+  /* ==================== ПРОЛОГ р1.2: едущая машина и бегущий учёный ==================== */
+  function drawCarMoving(ctx, x, y, o) {
+    const t = (o && o.time) || 0;
+    const a = (o && o.angle) || 0;   // угол заноса (рад, по часовой)
+    ctx.save();
+    ctx.translate(x, y); ctx.rotate(a);
+    const rock = Math.sin(t * 13) * 1.1;   // тряска дороги
+    const bounce = Math.abs(Math.sin(t * 7)) * 0.6;
+    ctx.translate(0, rock);
+    /* р1.37: седан «Вектора» — объёмный: колёса, кузов с бортами, крыша-кабина со стойками,
+       стёкла с бликми, бамперы, фары с конусами, задний габарит, мокрый отблеск от дождя */
+    // тень под машиной (длинная, от фар подсвечена)
+    softShadow(ctx, -2, 17, 38, 10, 0.4);
+    // колёса: выступают из-под арок, крутятся
+    ctx.fillStyle = '#171b1e';
+    for (const wx of [-20, 13]) {
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(wx, 7, 11, 7, 2) : ctx.rect(wx, 7, 11, 7); ctx.fill();
+      ctx.fillStyle = '#3a4046';
+      for (let i = 0; i < 3; i++) {                     // «спицы» — эффект вращения
+        const ph = ((t * 15 + i * 0.33) % 1);
+        ctx.globalAlpha = .65; ctx.fillRect(wx + 1 + ph * 8, 8.5, 2, 4); ctx.globalAlpha = 1;
+      }
+      ctx.fillStyle = '#171b1e';
+    }
+    // кузов: основная плита + скруглённый борт (блик сверху, тень снизу)
+    ctx.fillStyle = '#8a3a33';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-32, -13, 62, 24, 7) : ctx.rect(-32, -13, 62, 24); ctx.fill();
+    // блик по верхнему борту + тень по нижнему (объём кузова)
+    ctx.fillStyle = 'rgba(255,235,190,0.16)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-30, -12, 58, 5, 3) : ctx.rect(-30, -12, 58, 5); ctx.fill();
+    ctx.fillStyle = 'rgba(40,16,10,0.4)';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-30, 6, 58, 5, 3) : ctx.rect(-30, 6, 58, 5); ctx.fill();
+    // капот: линия стыка + решётка
+    rect(ctx, 18, -12, 2.5, 22, '#6d2f28');
+    ctx.fillStyle = '#5a2620';
+    for (let i = 0; i < 4; i++) rect(ctx, 26 + i * 3, -8, 1.4, 14, '#5a2620');
+    // крыша-кабина: приподнята, со стойками
+    ctx.fillStyle = '#b8574c';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-20, -22, 30, 15, 4) : ctx.rect(-20, -22, 30, 15); ctx.fill();
+    ctx.fillStyle = 'rgba(255,235,190,0.22)';           // мокрый отблеск дождя на крыше
+    ctx.fillRect(-16 + Math.sin(t * 2.3) * 1.5, -21, 8, 2.5);
+    ctx.fillStyle = '#262c31';                          // лобовое стекло
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(8, -19, 8, 12, 2) : ctx.rect(8, -19, 8, 12); ctx.fill();
+    ctx.fillStyle = 'rgba(190,220,230,0.35)';           // отсвет на стекле
+    ctx.fillRect(9.5, -18, 2.5, 9);
+    ctx.fillStyle = '#20262b';                          // заднее стекло
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-17, -18.5, 6, 11, 2) : ctx.rect(-17, -18.5, 6, 11); ctx.fill();
+    // стойки кабины
+    ctx.fillStyle = '#6d2f28';
+    rect(ctx, -21.5, -21, 3, 14, '#6d2f28');
+    rect(ctx, 14.5, -20, 3, 13, '#6d2f28');
+    // фары (горят) + задний габарит
+    rect(ctx, 27, -10, 5, 5, '#fff4cf');
+    rect(ctx, 27, 3, 5, 5, '#fff4cf');
+    ctx.fillStyle = 'rgba(255,236,170,0.5)';            // свечение фар
+    ctx.beginPath(); ctx.arc(30, -7.5, 5, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(30, 5.5, 5, 0, 6.2832); ctx.fill();
+    rect(ctx, -33, -10, 3.4, 5, '#e4705f');
+    rect(ctx, -33, 3, 3.4, 5, '#e4705f');
+    ctx.fillStyle = 'rgba(228,99,90,0.35)';             // тормозной отсвет
+    ctx.beginPath(); ctx.arc(-34, -7.5, 3.6, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(-34, 5.5, 3.6, 0, 6.2832); ctx.fill();
+    // бамперы
+    ctx.fillStyle = '#5a2620';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-36, -13, 4, 24, 2) : ctx.rect(-36, -13, 4, 24); ctx.fill();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(31, -13, 4, 24, 2) : ctx.rect(31, -13, 4, 24); ctx.fill();
+    // дворники на лобовом — мелочь, но живая
+    ctx.strokeStyle = '#111517'; ctx.lineWidth = 1;
+    ctx.beginPath(); ctx.moveTo(10, -14); ctx.lineTo(15, -9); ctx.stroke();
+    ctx.restore();
+  }
+  function drawScientistRun(ctx, x, y, o) {
+    const t = (o && o.time) || 0;
+    const down = o && o.down;   // сбит — падает/лежит
+    if (down) {
+      // лежит на земле после удара
+      ell(ctx, x, y + 8, 12, 4, 'rgba(0,0,0,.3)');
+      ell(ctx, x, y + 4, 14, 4.5, '#e8e4da');        // халат распластан
+      ell(ctx, x - 10, y + 2, 4.5, 4.5, '#c99b72');  // голова
+      ell(ctx, x - 11, y, 3, 2, '#6d6158');
+      return;
+    }
+    // бежит через дорогу: халат развевается, руки вперёд (р1.6: still — замер в свете фар)
+    const still = !!(o && o.still);
+    const ph = still ? 0 : Math.sin(t * 16), bob = still ? 0 : Math.abs(ph) * 2.5;
+    ell(ctx, x, y + 9, 9, 3.5, 'rgba(0,0,0,.3)');
+    ctx.fillStyle = '#e8e4da';                        // халат
+    ctx.beginPath();
+    ctx.moveTo(x - 5, y - 2 + bob);
+    ctx.quadraticCurveTo(x - 8 - ph * 2, y - 12 + bob, x + 3, y - 15 + bob);
+    ctx.quadraticCurveTo(x + 8, y - 8 + bob, x + 5, y + 4 + bob);
+    ctx.closePath(); ctx.fill();
+    ctx.fillStyle = '#4a5568';                        // ноги-шаг
+    ell(ctx, x - 4 + ph * 3, y + 8, 3, 6, '#4a5568');
+    ell(ctx, x + 4 - ph * 3, y + 8, 3, 6, '#4a5568');
+    ctx.fillStyle = '#c99b72';                        // голова
+    ell(ctx, x + 2, y - 19 + bob, 4.6, 4.6, '#c99b72');
+    ell(ctx, x + 1, y - 22 + bob, 3, 1.8, '#8a8378'); // растрёпанные волосы
+    ctx.fillStyle = '#b8895f';                        // вытянутые руки
+    ell(ctx, x + 7, y - 12 + bob, 5, 2, '#c99b72');
+  }
+
+  /* р1.27: герой в хижине — вид сверху, ЧЕЛОВЕК: тело-капсула вдоль взгляда, лямки рюкзака,
+     качающиеся руки с кистями, голова с макушкой и носом (в локальных координатах, поворот матрицей) */
+  function drawHumanTop(ctx, x, y, o) {
+    const s = o.scale || 1, face = o.face || 0;
+    const step = Math.sin(o.phase || 0) * 4 * s;
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(face + Math.PI / 2);   // локальная ось -Y = «вперёд» (куда смотрит)
+    // тень
+    ctx.fillStyle = 'rgba(16,10,6,0.42)';
+    ctx.beginPath(); ctx.ellipse(2 * s, 3 * s, 15 * s, 9 * s, 0, 0, 6.2832); ctx.fill();
+    // ботинки (шагают, за телом)
+    ctx.fillStyle = '#2a2118';
+    ctx.beginPath(); ctx.ellipse(-4.6 * s, 7 * s + step * 0.5 * s, 3.4 * s, 4.8 * s, 0, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.ellipse(4.6 * s, 7 * s - step * 0.5 * s, 3.4 * s, 4.8 * s, 0, 0, 6.2832); ctx.fill();
+    // рюкзак (сзади, между плеч)
+    ctx.fillStyle = '#6a4a28';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-7 * s, 4 * s, 14 * s, 12 * s, 4 * s) : ctx.rect(-7 * s, 4 * s, 14 * s, 12 * s); ctx.fill();
+    ctx.fillStyle = '#7d5a34'; ctx.fillRect(-5 * s, 8 * s, 10 * s, 3 * s);   // клапан
+    // торс: капсула-плечи (куртка с градиентом поперёк)
+    const grd = ctx.createLinearGradient(-11 * s, 0, 11 * s, 0);
+    grd.addColorStop(0, '#5a7f9a'); grd.addColorStop(1, '#36536b');
+    ctx.fillStyle = grd;
+    ctx.beginPath();
+    ctx.moveTo(-8 * s, -9 * s);
+    ctx.quadraticCurveTo(-11 * s, -9 * s, -11 * s, -4 * s);
+    ctx.lineTo(-11 * s, 6 * s);
+    ctx.quadraticCurveTo(-11 * s, 10 * s, -6 * s, 10 * s);
+    ctx.lineTo(6 * s, 10 * s);
+    ctx.quadraticCurveTo(11 * s, 10 * s, 11 * s, 6 * s);
+    ctx.lineTo(11 * s, -4 * s);
+    ctx.quadraticCurveTo(11 * s, -9 * s, 8 * s, -9 * s);
+    ctx.closePath(); ctx.fill();
+    ctx.strokeStyle = 'rgba(16,26,36,.75)'; ctx.lineWidth = 1.6 * s; ctx.stroke();
+    // лямки рюкзака через спину
+    ctx.strokeStyle = '#4a3018'; ctx.lineWidth = 2.6 * s;
+    ctx.beginPath(); ctx.moveTo(-5.5 * s, -8 * s); ctx.lineTo(-5.5 * s, 9 * s); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(5.5 * s, -8 * s); ctx.lineTo(5.5 * s, 9 * s); ctx.stroke();
+    // руки: капсулы по бокам + кисти, качаются в противофазе
+    ctx.fillStyle = '#4a6f8a';
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(-13.5 * s, -2 * s + step * 0.4 * s, 5 * s, 11 * s, 2.5 * s) : ctx.rect(-13.5 * s, -2 * s + step * 0.4 * s, 5 * s, 11 * s); ctx.fill();
+    ctx.beginPath(); ctx.roundRect ? ctx.roundRect(8.5 * s, -2 * s - step * 0.4 * s, 5 * s, 11 * s, 2.5 * s) : ctx.rect(8.5 * s, -2 * s - step * 0.4 * s, 5 * s, 11 * s); ctx.fill();
+    ctx.fillStyle = '#c99b72';
+    ctx.beginPath(); ctx.arc(-11 * s, 10.5 * s + step * 0.4 * s, 2.6 * s, 0, 6.2832); ctx.fill();
+    ctx.beginPath(); ctx.arc(11 * s, 10.5 * s - step * 0.4 * s, 2.6 * s, 0, 6.2832); ctx.fill();
+    // голова: волосы-ободок, лицо спереди, нос-ориентир
+    ctx.fillStyle = '#6a5a48';
+    ctx.beginPath(); ctx.arc(0, -10 * s, 7 * s, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#c99b72';
+    ctx.beginPath(); ctx.arc(0, -12 * s, 5.4 * s, 0, 6.2832); ctx.fill();
+    ctx.fillStyle = '#6a5a48';
+    ctx.beginPath(); ctx.arc(0, -14 * s, 5 * s, Math.PI * 1.0, Math.PI * 2.0); ctx.fill();   // чёлка
+    ctx.fillStyle = '#c99b72';
+    ctx.beginPath(); ctx.arc(0, -17.5 * s, 2.2 * s, 0, 6.2832); ctx.fill();   // нос
+    ctx.fillStyle = 'rgba(255,255,255,0.18)';
+    ctx.beginPath(); ctx.arc(-2.4 * s, -12.5 * s, 2 * s, 0, 6.2832); ctx.fill();   // блик макушки
+    ctx.restore();
+  }
+
   window.ART = {
     shade, mix, roundRect, ell, rect, softShadow, box, woodPlanks, metalPlate,
-    paintGround, drawStruct, drawHuman, drawZombie, drawPet, drawIcon, drawMotes, grade,
-    drawPile, drawRock, drawBike, drawNote, drawCampfire,
+    paintGround, drawStruct, drawHuman, drawHumanTop, drawZombie, drawPet, drawIcon, drawMotes, grade,
+    drawPile, drawRock, drawBike, drawNote, drawCampfire, drawProp, drawCarMoving, drawScientistRun,
     windAt, drawCloudShadows, drawBirds, drawLeaf, drawDust, drawWeather
   };
 })();
