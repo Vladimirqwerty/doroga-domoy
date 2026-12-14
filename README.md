@@ -1,8 +1,8 @@
-# Зомби-Песочница (ZombieSandbox)
+# Дорога домой
 
 Мобильная survival-песочница PWA: строй убежище, копи энергию, переживай орды зомби.
 
-Играть: **https://vladimirqwerty.github.io/ZombieSandbox/**
+Играть: **https://vladimirqwerty.github.io/doroga-domoy/**
 
 ## Технологии
 
