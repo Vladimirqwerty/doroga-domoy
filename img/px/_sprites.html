@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><style>
+body{background:#222;margin:8px;font-family:monospace;color:#ddd;font-size:11px}
+canvas{image-rendering:pixelated;border:1px solid #555;margin:4px}
+.row{display:inline-block;margin:6px;text-align:center;vertical-align:top}
+</style></head><body>
+<script>
+const CANDS = [
+  ['окно1', 'props', 64,192,32,32], ['окно2', 'props', 128,192,32,32], ['окно3', 'props', 160,192,32,32], ['окно4', 'props', 224,192,32,32],
+  ['дверь1', 'props', 288,224,32,48], ['дверь2', 'props', 320,224,32,48], ['дверь3', 'props', 352,224,32,48], ['дверь4', 'props', 384,224,32,48],
+  ['лампаСтен', 'props', 512,192,16,32], ['трофей', 'props', 544,0,32,32], ['кровать', 'props', 0,288,32,80],
+  ['стол', 'props', 0,0,64,32], ['стол2', 'props', 192,64,32,32], ['полка', 'props', 128,96,48,32],
+  ['сундук', 'props', 224,32,32,32], ['табурет', 'props', 96,64,16,24], ['ковёр', 'props', 352,352,32,32],
+  ['растение', 'props', 0,352,16,32], ['растение2', 'props', 48,352,16,32], ['бочка?', 'props', 352,224,16,32],
+  ['печь(Furnace)', 'furnace', 24,80,48,80], ['верстак(bench)', 'bench', 0,64,96,64], ['огонь', 'fire', 0,0,16,16],
+];
+let need = ['props','furnace','bench','fire'], loaded = 0;
+const R = {};
+for (const n of need) { R[n] = new Image(); R[n].onload = () => { if (++loaded === need.length) build(); }; R[n].src = '/img/px/' + n + '.png'; }
+function build() {
+  for (const [name, sheet, sx, sy, sw, sh] of CANDS) {
+    const d = document.createElement('div'); d.className = 'row';
+    const cv = document.createElement('canvas');
+    const K = 5;
+    cv.width = sw * K; cv.height = sh * K;
+    const g = cv.getContext('2d'); g.imageSmoothingEnabled = false;
+    g.drawImage(R[sheet], sx, sy, sw, sh, 0, 0, sw * K, sh * K);
+    d.appendChild(cv);
+    d.appendChild(document.createTextNode(name + ' [' + sheet + ' ' + sx + ',' + sy + ' ' + sw + 'x' + sh + ']'));
+    document.body.appendChild(d);
+  }
+}
+</script></body></html>

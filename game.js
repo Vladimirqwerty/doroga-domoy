@@ -2303,7 +2303,7 @@
     if (dt > 0.05) dt = 0.05;
     // ходьба внутри комнаты джойстиком + коллизии с мебелью (р1.27: не ходим ПО интерьеру)
     const nx = HOUSE.px + input.joy.x * 120 * dt, ny = HOUSE.py + input.joy.y * 120 * dt;
-    const walls = [[50, 132, 196, 280], [398, 96, 590, 282], [464, 300, 572, 416], [56, 346, 190, 416]];
+    const walls = [[10, 48, 48, 124], [266, 40, 326, 126], [258, 114, 326, 192], [70, 118, 142, 168], [18, 152, 62, 194], [4, 72, 82, 172]];
     let px = Math.max(42, Math.min(HOUSE.W - 42, nx));
     let py = Math.max(118, Math.min(HOUSE.H - 38, ny));
     for (const r of walls) {   // выталкивание из прямоугольника мебели
@@ -2318,7 +2318,151 @@
     drawHouseRoom();
     function H2() { return HOUSE.H; }
   }
-      function drawHouseRoom() {
+      /* ==================== ГФ1: ПИКСЕЛЬНЫЕ АТЛАСЫ ХИЖИНЫ ==================== */
+  /* Anokolisa Pixel Crawler Free (интерьер) + CraftPix free (герой). 1:1, без сглаживания. */
+  const PX = {};
+  let pxLoaded = false;
+  (function loadPx() {
+    if (typeof Image === 'undefined') return;   // headless-тесты: атласов нет — фолбэк-рендер
+    const names = ['props', 'walls', 'furnace', 'bench', 'hero'];
+    let left = names.length;
+    for (const n of names) {
+      PX[n] = new Image();
+      PX[n].onload = PX[n].onerror = () => { if (--left === 0) pxLoaded = true; };
+      PX[n].src = 'img/px/' + (n === 'hero' ? 'hero_walk' : n) + '.png';
+    }
+  })();
+  function pxReady() { return pxLoaded; }
+  let houseCache = null, houseCacheRebuilds = 0;
+  function houseCacheInfo() { return { ready: !!houseCache, rebuilds: houseCacheRebuilds }; }
+  function drawHouseRoom() {
+    if (!pxReady()) return oldDrawHouseRoom();
+    if (!houseCache) { houseCache = buildHouseRoomPx(); houseCacheRebuilds++; }
+    const cv = dom.houseCanvas; if (!cv) return;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, cv.width, cv.height);
+    g.drawImage(houseCache, 0, 0);
+    /* ===== динамический слой: тёплые пятна ===== */
+    g.globalCompositeOperation = 'lighter';
+    const flick = 0.75 + Math.sin((state.t || 0) * 8) * 0.25;
+    const stoveGlow = g.createRadialGradient(298, 90, 8, 298, 110, 180);
+    stoveGlow.addColorStop(0, 'rgba(255,140,70,' + (0.24 * flick) + ')'); stoveGlow.addColorStop(1, 'rgba(255,120,50,0)');
+    g.fillStyle = stoveGlow; g.fillRect(0, 0, cv.width, cv.height);
+    const lamp = g.createRadialGradient(340, 200, 8, 340, 220, 250);
+    lamp.addColorStop(0, 'rgba(255,196,110,0.16)'); lamp.addColorStop(1, 'rgba(255,180,90,0)');
+    g.fillStyle = lamp; g.fillRect(0, 0, cv.width, cv.height);
+    g.globalCompositeOperation = 'source-over';
+    /* виньетка + AO поверх */
+    const aoL = g.createLinearGradient(0, 0, 20, 0);
+    aoL.addColorStop(0, 'rgba(8,5,2,0.5)'); aoL.addColorStop(1, 'rgba(8,5,2,0)');
+    g.fillStyle = aoL; g.fillRect(0, 0, 20, cv.height);
+    g.save(); g.translate(cv.width, 0); g.scale(-1, 1); g.fillStyle = aoL; g.fillRect(0, 0, 20, cv.height); g.restore();
+    const aoB = g.createLinearGradient(0, cv.height, 0, cv.height - 38);
+    aoB.addColorStop(0, 'rgba(10,6,3,0.45)'); aoB.addColorStop(1, 'rgba(10,6,3,0)');
+    g.fillStyle = aoB; g.fillRect(0, cv.height - 38, cv.width, 38);
+    const vg = g.createRadialGradient(cv.width / 2, cv.height * 0.46, cv.height * 0.4, cv.width / 2, cv.height / 2, cv.height * 0.92);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,4,2,0.6)');
+    g.fillStyle = vg; g.fillRect(0, 0, cv.width, cv.height);
+    /* пылинки */
+    for (let i = 0; i < 8; i++) {
+      const t = (state.t || 0);
+      const dx = 240 + (i * 41 % 180) + Math.sin(t * 0.35 + i) * 14, dy = 130 + ((t * 10 + i * 53) % 120);
+      g.fillStyle = 'rgba(255,230,170,' + (0.10 + 0.10 * (i % 3)) + ')';
+      g.beginPath(); g.arc(dx, dy, 1 + (i % 2), 0, 6.2832); g.fill();
+    }
+    /* ===== NPC в хижине (Лазарев ночует) — пока прежний ===== */
+    let ni = 0;
+    for (const n of state.npcs) {
+      if (!n.hidden || !NPC_DATA[n.id]) continue;
+      const spot = n.houseSpot || { x: 250 + 84 * ni, y: 330 };
+      ART.drawHuman(g, spot.x, spot.y + 20, {
+        phase: state.t * 0.7, face: Math.PI / 2,
+        colors: NPC_DATA[n.id].colors, scale: 1.8
+      });
+      g.fillStyle = 'rgba(12,8,4,.7)'; g.fillRect(spot.x - 36, spot.y + 24, 72, 18);
+      g.fillStyle = '#e8d9b8'; g.font = 'bold 11px system-ui'; g.textAlign = 'center';
+      g.fillText('🧍 ' + NPC_DATA[n.id].name, spot.x, spot.y + 37);
+      g.textAlign = 'left';
+      ni++;
+    }
+    /* ===== АВАТАР — пиксельный герой (CraftPix, 6 кадров × 4 направления, кадр 64×64) ===== */
+    const moving = Math.abs(input.joy.x) + Math.abs(input.joy.y) > 0.15;
+    if (moving) HOUSE.walk = (HOUSE.walk || 0) + 0.24;
+    const fr = moving ? Math.floor(HOUSE.walk) % 6 : 0;
+    const jx = input.joy.x, jy = input.joy.y;
+    let row = 0;
+    if (moving) {
+      if (Math.abs(jx) >= Math.abs(jy)) row = (jx > 0 ? 2 : 1);   // side-L/side-R
+      else row = (jy > 0 ? 0 : 3);                                // front/back
+      HOUSE.row = row;
+    } else row = HOUSE.row || 0;
+    g.drawImage(PX.hero, fr * 64, row * 64, 64, 64, HOUSE.px - 32, HOUSE.py - 34, 64, 64);
+    /* подсказки */
+    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(60, 398, 252, 26);
+    g.fillStyle = '#f0c05a'; g.font = 'bold 13px serif';
+    g.fillText('🛏 Кровать — тап = отдых, +всё ❤ · 🔨 Верстак — тап = крафт', 68, 416);
+    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(cv.width / 2 - 96, cv.height - 30, 192, 26);
+    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', cv.width / 2 - 82, cv.height - 12);
+  }
+  /* статичный слой пиксельной комнаты (мокап v4) */
+  function buildHouseRoomPx() {
+    const cv = document.createElement('canvas'); cv.width = 620; cv.height = 460;
+    const g = cv.getContext('2d');
+    g.imageSmoothingEnabled = false;
+    /* пол: дощатый «ёлочкой» */
+    for (let ty = 3; ty < 15; ty++) for (let tx = 0; tx < 20; tx++)
+      g.drawImage(PX.walls, 0, 576, 48, 64, tx * 32, ty * 32, 48, 64);
+    /* стены: север (штукатурка) + бока (камень) */
+    for (let tx = 0; tx < 20; tx++) g.drawImage(PX.walls, 480, 64, 32, 64, tx * 32, 0, 32, 64);
+    for (let ty = 3; ty < 15; ty++) {
+      g.drawImage(PX.walls, 192, 0, 32, 32, 0, ty * 32, 32, 32);
+      g.drawImage(PX.walls, 192, 0, 32, 32, 620 - 32, ty * 32, 32, 32);
+    }
+    const P = (sx, sy, sw, sh, dx, dy) => g.drawImage(PX.props, sx, sy, sw, sh, dx, dy, sw, sh);
+    /* на северной стене */
+    P(64, 192, 32, 32, 115, 19);        // окно
+    P(544, 0, 32, 32, 230, 19);         // трофей-волк
+    P(128, 96, 48, 32, 170, 21);        // доска с инструментом
+    /* мебель */
+    P(0, 288, 32, 72, 13, 50);          // кровать у стены
+    P(224, 32, 32, 32, 46, 77);         // тумбочка
+    P(32, 96, 32, 64, 6, 102);          // шкаф (левая стена)
+    P(0, 0, 64, 32, 74, 125);           // обеденный стол
+    P(96, 64, 16, 24, 77, 154); P(96, 64, 16, 24, 118, 154);   // табуреты
+    P(224, 32, 32, 32, 24, 157);        // сундук
+    P(352, 352, 32, 32, 122, 150); P(384, 352, 32, 32, 154, 150);
+    P(352, 352, 32, 32, 122, 182); P(384, 352, 32, 32, 154, 182);   // ковёр 2×2
+    g.drawImage(PX.furnace, 24, 80, 48, 80, 274, 42, 48, 80);       // камин с огнём (правый верх)
+    g.drawImage(PX.bench, 48, 64, 48, 64, 270, 122, 48, 64);        // верстак с инструментами
+    P(96, 64, 16, 24, 264, 150);        // табурет к верстаку
+    P(48, 352, 16, 32, 286, 56);        // растение
+    P(48, 352, 16, 32, 19, 198);        // растение
+    P(288, 224, 32, 48, 150, 396);      // дверь выхода (низ-центр)
+    /* мягкие тени под мебелью */
+    const soft = (cx, cy, rx, ry, a) => {
+      const t = g.createRadialGradient(cx, cy, 2, cx, cy, rx);
+      t.addColorStop(0, 'rgba(10,6,3,' + a + ')'); t.addColorStop(1, 'rgba(10,6,3,0)');
+      g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.translate(-cx, -cy);
+      g.fillStyle = t; g.beginPath(); g.arc(cx, cy, rx, 0, 6.2832); g.fill(); g.restore();
+    };
+    soft(32, 126, 46, 16, 0.5); soft(298, 126, 40, 14, 0.5); soft(294, 190, 40, 13, 0.45);
+    soft(106, 165, 60, 15, 0.4); soft(40, 193, 40, 13, 0.45);
+    /* AO по периметру + виньетка */
+    const aoL = g.createLinearGradient(0, 0, 20, 0);
+    aoL.addColorStop(0, 'rgba(8,5,2,0.5)'); aoL.addColorStop(1, 'rgba(8,5,2,0)');
+    g.fillStyle = aoL; g.fillRect(0, 0, 20, 460);
+    g.save(); g.translate(620, 0); g.scale(-1, 1); g.fillStyle = aoL; g.fillRect(0, 0, 20, 460); g.restore();
+    const aoB = g.createLinearGradient(0, 460, 0, 422);
+    aoB.addColorStop(0, 'rgba(10,6,3,0.45)'); aoB.addColorStop(1, 'rgba(10,6,3,0)');
+    g.fillStyle = aoB; g.fillRect(0, 422, 620, 38);
+    const vg = g.createRadialGradient(310, 212, 190, 310, 230, 425);
+    vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,4,2,0.6)');
+    g.fillStyle = vg; g.fillRect(0, 0, 620, 460);
+    return cv;
+  }
+  /* прежний процедурный рендер — фолбэк, пока атласы не загрузились */
+  function oldDrawHouseRoom() {
     const cv = dom.houseCanvas; if (!cv) return;
     const g = cv.getContext('2d');
     const W = cv.width || 620, H = cv.height || 460;
@@ -2530,7 +2674,7 @@
     const rect = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { left: 0, top: 0 };
     const x = (ev.clientX || 0) - (rect.left || 0), y = (ev.clientY || 0) - (rect.top || 0);
     const W = cv.width || 620, H = cv.height || 460;
-    if (x > 55 && x < 200 && y > 105 && y < 305) {   // кровать — отдых до утра, здоровье восстановлено
+    if (x > 4 && x < 60 && y > 40 && y < 132) {   // кровать — отдых до утра, здоровье восстановлено
       /* р1.27: сон НЕ должен провоцировать ночную волну — время перепрыгиваем так,
          чтобы не пересечь порог заката (иначе updateWaves спавнит волну «во сне») */
       state.time = Math.max(state.time < DAY_LEN ? DAY_LEN + 0.5 : state.time, CYCLE - 0.4);
@@ -2539,7 +2683,7 @@
       state.zombies = []; state.wave = 0;   // проспал ночь — волна не состоялась
       toast('😴 Ты проспал до утра. Здоровье восстановлено', 3400);
       updateHUD();
-    } else if (x > 395 && x < 590 && y > 100 && y < 280) {   // р1.32: верстак — крафт снаряжения (без стройки)
+    } else if (x > 258 && x < 330 && y > 112 && y < 194) {   // верстак — крафт снаряжения (без стройки)
       openHouseCraft();
     } else if (y > H - 70) {   // дверь/низ — выход
       exitHouse();
@@ -6254,6 +6398,7 @@
     get mapMarker() { return mapMarker; },   // р1.20: для тестов карты
     useItem,   // р1.24: медикаменты
     updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки монет и золота
+    pxReady, houseCacheInfo,   // ГФ1: пиксельная хижина
     repCamp, repAdd, repTier, repName, REP_TIERS, save, load,   // Э5: репутация лагеря и сейв v12
     deliverLeft, deliverRes, DELIVER_MAX,   // Э5: передача излишков
     campAllyTick,   // Э5: союзник лагеря на реп 100

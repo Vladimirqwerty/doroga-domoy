@@ -1103,6 +1103,91 @@ case 'hut': {
   }
 
   /* ==================== РЕСУРСНЫЕ ТОЧКИ И КАМНИ ==================== */
+  /* ГРАФИКА (2026-12-15): кэш «живописной» ели — рисуется один раз, дальше drawImage.
+     Рваные ярусы хвои с фактурой штрихов, контровой свет, кора — в сторону рисованных ассетов (референс «Чёрный Старатель»). */
+  let treeCache = null;
+  function buildTreeCache() {
+    const mk = (hurt) => {
+      const c = document.createElement('canvas'); c.width = 120; c.height = 146;
+      const g = c.getContext('2d');
+      const bx = 60, by = 144;
+      let s = 12345;
+      const rnd = () => (s = (s * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+      const dark   = hurt ? '#20371a' : '#243d1c';
+      const mid    = hurt ? '#2c4a20' : '#33551f';
+      const front  = hurt ? '#39602a' : '#3f662a';
+      const light  = hurt ? '#456e2f' : '#4b7a30';
+      const hi     = hurt ? '#4f7a36' : '#5a8c3a';
+      // ствол с корой и корневым расширением
+      g.fillStyle = '#3a2a1a';
+      g.beginPath();
+      g.moveTo(bx - 6, by); g.lineTo(bx - 3.4, by - 4); g.lineTo(bx - 2.6, by - 54); g.lineTo(bx + 2.6, by - 54);
+      g.lineTo(bx + 3.4, by - 4); g.lineTo(bx + 6, by); g.closePath(); g.fill();
+      g.fillStyle = '#4d3826'; g.fillRect(bx - 2.4, by - 52, 2.2, 48);
+      g.strokeStyle = 'rgba(22,14,8,0.55)'; g.lineWidth = 1;
+      for (let i = 0; i < 10; i++) {
+        const yy = by - 6 - i * 4.6;
+        g.beginPath(); g.moveTo(bx - 3 + rnd() * 2, yy); g.lineTo(bx + 3 - rnd() * 2, yy + rnd() * 3); g.stroke();
+      }
+      // ярусы хвои: снизу вверх, рваная кромка, 3 слоя глубины
+      const TIERS = 5;
+      for (let tier = 0; tier < TIERS; tier++) {
+        const ty = by - 8 - tier * 26;            // низ яруса
+        const tw = 46 - tier * 7.5;               // полуширина
+        const th = 30 - tier * 2.2;               // высота яруса
+        for (let layer = 0; layer < 3; layer++) {
+          const depth = layer / 2;                 // 0 задний … 1 передний
+          const dx = (depth - 0.5) * 6 * (tier % 2 ? -1 : 1);
+          const col = layer === 0 ? dark : layer === 1 ? mid : front;
+          g.fillStyle = col;
+          g.beginPath();
+          g.moveTo(bx - tw + dx, ty);
+          // рваная нижняя кромка — зубцы-лапы
+          const jags = 7 - tier;
+          for (let j = 0; j <= jags; j++) {
+            const jx = bx - tw + dx + (2 * tw * j) / jags;
+            const jy = ty + (j % 2 ? 6 + rnd() * 5 : 1 + rnd() * 2) + depth * 3;
+            g.lineTo(jx, jy);
+          }
+          g.lineTo(bx + tw * 0.24 + dx + rnd() * 3, ty - th);
+          g.lineTo(bx - tw * 0.18 + dx - rnd() * 3, ty - th + 4);
+          g.closePath(); g.fill();
+          // фактура хвои — короткие штрихи по нижней кромке
+          const n = 14 - tier;
+          for (let i = 0; i < n; i++) {
+            const px = bx - tw + dx + 4 + rnd() * (2 * tw - 8);
+            const py = ty + 2 + rnd() * 6;
+            g.strokeStyle = rnd() > 0.5 ? 'rgba(12,24,10,0.5)' : 'rgba(70,110,46,0.55)';
+            g.lineWidth = 1.2;
+            g.beginPath(); g.moveTo(px, py); g.lineTo(px + (rnd() - 0.5) * 4, py - 4 - rnd() * 4); g.stroke();
+          }
+        }
+        // холодный контровой свет слева + тёплая подсветка справа (лунная сторона)
+        g.strokeStyle = 'rgba(168,196,214,0.30)'; g.lineWidth = 1.6;
+        g.beginPath(); g.moveTo(bx - tw + 3, ty - 2); g.lineTo(bx - tw * 0.3, ty - th + 3); g.stroke();
+        g.strokeStyle = 'rgba(216,190,120,0.22)';
+        g.beginPath(); g.moveTo(bx + tw - 3, ty - 1); g.lineTo(bx + tw * 0.3, ty - th + 2); g.stroke();
+        // тень под ярусом
+        g.strokeStyle = 'rgba(10,20,8,0.4)'; g.lineWidth = 1.4;
+        g.beginPath(); g.moveTo(bx - tw + 2, ty + 2); g.lineTo(bx + tw - 2, ty + 2); g.stroke();
+      }
+      // верхушка
+      g.fillStyle = light;
+      g.beginPath(); g.moveTo(bx - 6, by - 8 - 4 * 26 + 6); g.lineTo(bx + 6, by - 8 - 4 * 26 + 6); g.lineTo(bx, by - 8 - 4 * 26 - 14); g.closePath(); g.fill();
+      g.fillStyle = hi;
+      g.beginPath(); g.moveTo(bx - 3.4, by - 130); g.lineTo(bx + 3.4, by - 130); g.lineTo(bx, by - 142); g.closePath(); g.fill();
+      // трава у корней
+      for (let i = 0; i < 9; i++) {
+        const gx = bx - 14 + i * 3.6 + rnd() * 2;
+        g.strokeStyle = i % 2 ? 'rgba(94,140,66,0.9)' : 'rgba(60,96,40,0.9)';
+        g.lineWidth = 1.3;
+        g.beginPath(); g.moveTo(gx, by); g.quadraticCurveTo(gx + rnd() * 2 - 1, by - 4, gx + rnd() * 3 - 1.5, by - 7 - rnd() * 3); g.stroke();
+      }
+      return c;
+    };
+    return { ok: mk(false), hurt: mk(true) };
+  }
+
   function drawPile(ctx, type, x, y, o) {
     const opt = o || {};
     const rnd = opt.rnd || Math.random;
@@ -1122,64 +1207,20 @@ case 'hut': {
     }
     switch (type) {
       case 'tree': {
+        /* ГРАФИКА (2026-12-15): рисованная «живописная» ель — многослойные рваные ярусы
+           хвои с текстурой штрихами, холодный контровой свет, кора. Рисуется один раз
+           в оффскрин-канвас (2 варианта: здоровая/истощённая), дальше drawImage — дёшево. */
+        if (!treeCache) treeCache = buildTreeCache();
         const sw = opt.time ? windAt(x, y, opt.time) * 2.6 : 0;
-        softShadow(ctx, x + 7, y + 7, 19, 8, 0.34);
-        // трава у корней — шевелится на ветру
-        for (let i = 0; i < 4; i++) {
-          const gx = x - 10 + i * 6 + (rnd() - 0.5) * 3;
-          const bend = sw * (1.1 + i * 0.15);
-          ctx.strokeStyle = i % 2 ? 'rgba(94,140,66,0.85)' : 'rgba(74,116,54,0.85)';
-          ctx.lineWidth = 1.4;
-          ctx.beginPath();
-          ctx.moveTo(gx, y + 3);
-          ctx.quadraticCurveTo(gx + bend * 0.6, y - 3, gx + bend, y - 7 - i * 0.6);
-          ctx.stroke();
-        }
-        // ствол с корой
-        rect(ctx, x - 4.5, y - 12, 9, 15, '#4a3421');
-        rect(ctx, x - 4.5, y - 12, 3.4, 15, '#5d4229');
-        rect(ctx, x + 2.4, y - 11, 2.2, 13, '#372714');
-        ctx.strokeStyle = 'rgba(30,20,12,0.5)'; ctx.lineWidth = 1;
-        for (let i = 0; i < 3; i++) {
-          ctx.beginPath();
-          ctx.moveTo(x - 3 + rnd() * 6, y - 11 + rnd() * 12);
-          ctx.lineTo(x - 3 + rnd() * 6, y - 8 + rnd() * 9);
-          ctx.stroke();
-        }
-        // ветви
-        ctx.strokeStyle = '#4a3421'; ctx.lineWidth = 2.2;
-        ctx.beginPath(); ctx.moveTo(x - 1, y - 9); ctx.lineTo(x - 8, y - 16); ctx.stroke();
-        ctx.beginPath(); ctx.moveTo(x + 1, y - 12); ctx.lineTo(x + 8, y - 17); ctx.stroke();
-        // крона-ель (референс «Чёрный Стартатель»): ярусы лап с глубиной, верх качается сильнее
-        const dark = hurt > 0.55 ? '#2a4a24' : '#315b2b';
-        const mid = hurt > 0.55 ? '#3c6835' : '#41793a';
-        const light = hurt > 0.55 ? '#4d7a40' : '#54a04a';
-        for (let tier = 0; tier < 3; tier++) {
-          const ty = y - 7 - tier * 10.5;                 // низ яруса
-          const tw = 18 - tier * 4.6;                     // полуширина лапы
-          const sway = sw * (0.7 + tier * 0.55);
-          // задняя (тёмная) лапа
-          ctx.fillStyle = shade(dark, -0.08);
-          ctx.beginPath();
-          ctx.moveTo(x - tw - 2 + sway * 0.6, ty);
-          ctx.lineTo(x + tw + 2 + sway * 0.6, ty);
-          ctx.lineTo(x + sway * 1.4, ty - 14);
-          ctx.closePath(); ctx.fill();
-          // передняя (светлая) лапа
-          ctx.fillStyle = tier === 2 ? light : mid;
-          ctx.beginPath();
-          ctx.moveTo(x - tw + sway, ty);
-          ctx.lineTo(x + tw + sway, ty);
-          ctx.lineTo(x + sway * 1.6, ty - 12.5);
-          ctx.closePath(); ctx.fill();
-          // нижняя кромка лапы — тень
-          ctx.strokeStyle = 'rgba(16,30,16,0.35)'; ctx.lineWidth = 1.6;
-          ctx.beginPath(); ctx.moveTo(x - tw + sway, ty); ctx.lineTo(x + tw + sway, ty); ctx.stroke();
-        }
-        // верхушка и солнечный блик
-        ell(ctx, x + sw * 2.6, y - 40, 4.2, 5.5, light);
-        ell(ctx, x - 5 + sw * 2.2, y - 30, 4, 2.6, 'rgba(190,232,142,0.35)');
-        ell(ctx, x + 4 + sw * 1.4, y - 20, 2.2, 1.6, 'rgba(18,34,18,0.22)');
+        softShadow(ctx, x + 8, y + 8, 24, 9, 0.36);
+        const hurtCache = hurt > 0.55 ? treeCache.hurt : treeCache.ok;
+        const s = 1.08;
+        ctx.save();
+        ctx.translate(x, y + 2);
+        ctx.rotate(sw * 0.012);
+        if (hurt > 0.55) { ctx.globalAlpha = 0.92; }
+        ctx.drawImage(hurtCache, -60 * s, -146 * s, 120 * s, 146 * s);
+        ctx.restore();
         break;
       }
       case 'bush': {
