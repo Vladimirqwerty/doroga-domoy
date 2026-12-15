@@ -20,7 +20,8 @@ const main = async () => {
   ]);
   const markers = {
     'game.js: классы': g.includes('const CLASSES'),
-    'game.js: питомцы': g.includes('const PETS'),
+    'game.js: питомцев нет (2026-12-15)': !g.includes('const PETS') && !g.includes("cat: 'pets'"),
+    'game.js: постройки (Э5)': g.includes("cat: 'builds'") && g.includes('trade_post:'),
     'game.js: заданий нет (р1.17)': !g.includes('const QUESTS') && !g.includes('questAdd'),
     'game.js: квест хижины (р1.19)': g.includes('function enterAct1') && g.includes('function startHutQuest'),
     'game.js: локации': g.includes('const REGIONS'),
