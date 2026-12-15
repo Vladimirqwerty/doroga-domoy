@@ -341,13 +341,11 @@ const foodBefore = Z().state.inv.food;
 step(6);
 check('ферма дала еду', Z().state.inv.food > foodBefore, foodBefore + ' → ' + Z().state.inv.food);
 
-/* 8. Питомец */
+/* 8. Питомцы убраны из игры (юзер 2026-12-15) */
 el('btnCraft').click();
-const tabPets = tabByName('Питомцы');
-if (tabPets) tabPets.click();
-const dogCard = cardByName('Собака');
-if (dogCard) dogCard.click();
-check('питомец куплен', Z().state.pet && Z().state.pet.type === 'dog', JSON.stringify(Z().state.pet && Z().state.pet.type));
+check('питомцев нет: вкладки «Питомцы» нет', !tabByName('Питомцы'), '');
+check('питомцев нет: карточек собаки/волка/орла нет', !cardByName('Собака') && !cardByName('Волк') && !cardByName('Орёл'), '');
+check('питомцев нет: state.pet не существует', Z().state.pet === undefined, JSON.stringify(Z().state.pet));
 
 /* 9. Скутер убран из игры (р1.49) — блок удалён */
 
@@ -386,9 +384,9 @@ check('регион определён', !!Z().state.region, Z().state.region);
 /* 13. Сохранение/загрузка */
 el('btnSave').click();
 check('сохранение записано', store.has('zs_v1'));
-check('в сохранении есть класс и питомец', (() => {
+check('в сохранении есть класс (питомцев в игре больше нет)', (() => {
   const d = JSON.parse(store.get('zs_v1'));
-  return d.cls === 'builder' && d.pet && d.pet.type === 'dog' && d.level >= 1;
+  return d.cls === 'builder' && d.pet === undefined && d.level >= 1;
 })());
 check('сохранение помечено новой версией мира', JSON.parse(store.get('zs_v1')).w === 72,
   JSON.parse(store.get('zs_v1')).w);
@@ -1450,21 +1448,21 @@ check('база (дом или машина) в центре карты', (() =>
   check('чип монет не горит «low»', goldChip() && !goldChip().classList.has('low'), goldChip().classList.value);
 }
 
-/* 21b. Э5: иконка золота — слиток */
+/* 21b. Э5: иконка золота — монета */
 {
   goSandbox();
   const st = Z().state;
   st.gold = 12; Z().updateHUD();
   const chip = el('invBar') && el('invBar').find(c => c.id === 'res-gold');
-  check('Э5: чип золота рисует слиток', !!chip && (chip._html || '').indexOf('icons/gold.png') >= 0,
+  check('Э5: чип золота рисует монету', !!chip && (chip._html || '').indexOf('icons/gold.png') >= 0,
     chip && chip._html);
   check('Э5: число золота в чипе', !!chip && chip.querySelector('b').textContent === '12',
     chip && chip.querySelector('b').textContent);
   check('Э5: файл иконки на месте', fs.existsSync(path.join(ROOT, 'icons/gold.png')), 'icons/gold.png');
   const swSrc = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  check('Э5: слиток в precache sw.js', swSrc.indexOf('./icons/gold.png') >= 0, '');
+  check('Э5: монета в precache sw.js', swSrc.indexOf('./icons/gold.png') >= 0, '');
   const html = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
-  check('Э5: слиток в шапке торговли', html.indexOf('trade-wallet') >= 0 && html.indexOf('icons/gold.png') >= 0, '');
+  check('Э5: монета в шапке торговли', html.indexOf('trade-wallet') >= 0 && html.indexOf('icons/gold.png') >= 0, '');
 }
 
 /* 21c. Э5: репутация лагеря */
@@ -1748,6 +1746,27 @@ check('база (дом или машина) в центре карты', (() =>
   st.campaign.hut = { cx: 10, cy: 10 };
   const p2 = Z().basePos();
   check('Э5-фикс: basePos(hut-объект) — центр хижины', p2.x === 10.5 * 36 && p2.y === 10.5 * 36, JSON.stringify(p2));
+}
+
+/* 21n. Э5-фикс: Крош — одно сообщение о ранении в день (юзер: спам тостов) */
+{
+  goSandbox();
+  const st = Z().state;
+  st.day = 2; st.campaign.traderMet = true; st.meet = null;
+  const tr = Z().traders()[0];
+  st.campTrader = { hp: 1, maxHp: 150, shootT: 0, dead: false, hidden: false };
+  const z = Z().spawnZombie('walker');
+  z.spd = 0; z.x = tr.x + 6; z.y = tr.y; z.atkCd = 0;
+  el('toast').children.length = 0;
+  const countWound = () => el('toast').children.filter(c => (c.textContent || '').indexOf('Крош ранен') >= 0).length;
+  step(0.4);
+  check('Э5-фикс: ранение Кроша — одно сообщение', st.campTrader.dead === true && countWound() === 1,
+    countWound() + '/dead=' + st.campTrader.dead);
+  st.campTrader.dead = false; st.campTrader.hp = 1; z.atkCd = 0;
+  step(0.4);
+  check('Э5-фикс: повторное ранение в тот же день молчит', st.campTrader.dead === true && countWound() === 1,
+    countWound() + '/dead=' + st.campTrader.dead);
+  st.campTrader.dead = false; st.campTrader.hp = 150; st.campTrader.hidden = false; st.zombies = [];
 }
 
 /* 22. R3: торговцы — seeded-НПС (р1.22: один «Лагерь на 52-м», только после визита Кроша) */
@@ -2832,15 +2851,18 @@ check('база (дом или машина) в центре карты', (() =>
   const st = Z().state;
   st.inv.wood += 60; st.inv.scrap += 60; st.inv.elec += 20; st.inv.chem = 6;
   el('btnCraft').click();
-  const tabWork2 = tabByName('Станки');
-  if (tabWork2) tabWork2.click();
+  const tabBuilds = tabByName('Постройки');
+  if (tabBuilds) tabBuilds.click();
   const mpCard = cardByName('Медпункт');
   check('э4-2: карточка «Медпункт» есть с ценой', !!mpCard && (mpCard._html || '').indexOf('⚙ 15') >= 0 && (mpCard._html || '').indexOf('🔋 5') >= 0, mpCard ? (mpCard._html.match(/costs[^<]*<[^>]*>([^<]*)/) || [''])[1] : 'нет карточки');
   const lastToast = () => { const ch = el('toast').children; return ch.length ? ch[ch.length - 1].textContent : ''; };
   // без верстака карточка отказывает (needStation), medpost не выбирается
   if (mpCard) mpCard.click();
   check('э4-2: без верстака медпункт не строится', !st.structs.some(s => s.type === 'medpost') && lastToast().indexOf('Верстак') >= 0, lastToast());
-  // строим верстак (его нет в легаси-песочнице)
+  // строим верстак (его нет в легаси-песочнице) — верстак в «Станках»
+  el('btnCraft').click();
+  const tabWorkB = tabByName('Станки');
+  if (tabWorkB) tabWorkB.click();
   const benchCard2 = cardByName('Верстак');
   if (benchCard2) benchCard2.click();
   step(1.2);
@@ -2848,7 +2870,7 @@ check('база (дом или машина) в центре карты', (() =>
   check('э4-2: верстак построен', st.structs.some(s => s.type === 'bench'), st.structs.map(s => s.type).join(','));
   // теперь медпункт выбирается и строится (перерендер: needStation считался при старом рендере)
   el('btnCraft').click();
-  const tabW3 = tabByName('Станки');
+  const tabW3 = tabByName('Постройки');
   if (tabW3) tabW3.click();
   const mpCard2 = cardByName('Медпункт');
   if (mpCard2) mpCard2.click();
@@ -3134,7 +3156,7 @@ check('база (дом или машина) в центре карты', (() =>
     check('э4-8: round-trip state.lab', false, 'API lab отсутствует');
   } else {
     const lastToast = () => { const ch = el('toast').children; return ch.length ? ch[ch.length - 1].textContent : ''; };
-    const pickCard = (name) => { el('btnCraft').click(); const t = tabByName('Станки'); if (t) t.click(); const c = cardByName(name); if (c) c.click(); };
+    const pickCard = (name) => { el('btnCraft').click(); let c = cardByName(name); if (!c) { const t = tabByName('Станки'); if (t) t.click(); c = cardByName(name); } if (!c) { const t2 = tabByName('Постройки'); if (t2) t2.click(); c = cardByName(name); } if (c) c.click(); };
     st.inv.scrap += 200; st.inv.alloy += 20; st.inv.isotope += 6; st.gold = 2000; st.inv.wood += 40; st.inv.elec += 20;
     st.traits.INT = 3;
     // (а) без щитовой: карточка отказывает
@@ -3387,7 +3409,7 @@ check('база (дом или машина) в центре карты', (() =>
   // медпункт крафтит аптечку
   st.inv.chem = 6; st.inv.cloth = 6; st.inv.elec = 11;   // 11: 5 уйдёт на медпункт, 6 на крафт аптечки
   Z().tryPlace('bench', Math.floor(Z().player.x / 36), Math.floor(Z().player.y / 36) + 1);
-  el('btnCraft').click(); tabByName('Станки').click();
+  el('btnCraft').click(); const tb = tabByName('Постройки'); if (tb) tb.click();
   const mpC = cardByName('Медпункт'); if (mpC) mpC.click();
   step(0.3);
   Z().tryPlace('medpost', Math.floor(Z().player.x / 36) + 2, Math.floor(Z().player.y / 36));

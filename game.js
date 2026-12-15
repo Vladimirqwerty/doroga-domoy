@@ -91,14 +91,14 @@
     radio_st:   { n: 'Рация', cat: 'work', cost: { scrap: 15, elec: 5 }, hp: 120, solid: 1,
                   d: 'Выход на выживших: радио становится подробнее, на карте виден дым костра.' },
     /* Э4: медпункт — полноценное здание 2×2 (спрайт + 3 блокиратора medpost_part); пациент лечится 2 дня */
-    medpost:    { n: 'Медпункт', cat: 'work', cost: { wood: 20, scrap: 15, elec: 5 }, hp: 400, solid: 1, req: 'bench', beds: 2,
+    medpost:    { n: 'Медпункт', cat: 'builds', cost: { wood: 20, scrap: 15, elec: 5 }, hp: 400, solid: 1, req: 'bench', beds: 2,
                   d: 'Лекарства и койки. Антибиотик из ⚗️, сыворотка «Лазарь». Пациент лечится 2 дня.' },
     medpost_part: { n: 'Стена медпункта', cat: 'story', hp: 400, solid: 1, hidden: 1, d: 'Блокиратор коллизии медпункта (2×2).' },
     /* Э4: лаборатория — наука: анализ вируса, рецепт вакцины (ДНК-маркер — Акт 3) */
-    lab:        { n: 'Лаборатория', cat: 'work', cost: { scrap: 40, alloy: 10, isotope: 2, gold: 1200 }, hp: 500, solid: 1, req: 'power_st',
+    lab:        { n: 'Лаборатория', cat: 'builds', cost: { scrap: 40, alloy: 10, isotope: 2, gold: 1200 }, hp: 500, solid: 1, req: 'power_st',
                   d: 'Анализ вируса и вакцины. Нужны: электрощитовая, медпункт, Интеллект ≥ 3. 🪙 продаёт Крош.' },
     /* Э5: Торговый пост — стационарная лавка за золото: то, чего нет в обычном луте */
-    trade_post: { n: 'Торговый пост', cat: 'work', cost: { wood: 15, scrap: 10, gold: 500 }, hp: 260, solid: 1, req: 'bench',
+    trade_post: { n: 'Торговый пост', cat: 'builds', cost: { wood: 15, scrap: 10, gold: 500 }, hp: 260, solid: 1, req: 'bench',
                   d: 'Стационарная лавка: сплав, ткань, патроны, изотоп, химикаты. Нужна Харизма ≥ 2.' },
     /* расходники */
     medkit:     { n: 'Аптечка', cat: 'gear', cost: { cloth: 2, chem: 1 }, use: 1, req: 'bench',   /* р1.48: бинты + антисептик, электроника в аптечке нелогична */
@@ -120,24 +120,17 @@
     cloth_armor:{ n: 'Тряпичная броня', cat: 'gear', cost: { cloth: 6 }, use: 1, req: 'forge', armor: 0.2,
                   d: '−20% входящего урона. Носится всегда.' },
     iron_armor: { n: 'Металл. доспех', cat: 'gear', cost: { scrap: 20, alloy: 2 }, use: 1, req: 'forge', armor: 0.38,
-                  d: '−38% входящего урона. Заменяет тряпичную броню.' },
-    /* питомцы — ЖИВНЫЕ: приручаются едой, а не собираются из металла (р1.35) */
-    dog:        { n: 'Собака', cat: 'pets', cost: { food: 25 }, use: 1,
-                  d: 'Кусает зомби рядом: 18 урона. Ест 1 еду раз в 40 сек.' },
-    wolf:       { n: 'Волк', cat: 'pets', cost: { food: 45 }, use: 1,
-                  d: 'Кусает сильнее: 32 урона. Ест 1 еду раз в 30 сек.' },
-    eagle:      { n: 'Орёл', cat: 'pets', cost: { food: 55 }, use: 1,
-                  d: 'Снижает спавн зомби на 30% и подсвечивает их. Ест 1 еду раз в 45 сек.' }
-  };
+                  d: '−38% входящего урона. Заменяет тряпичную броню.' }
+  };   /* 2026-12-15: питомцы убраны из игры (юзер) — двигатель PETS/updatePet удалён */
   const CATS = [
     { id: 'walls', n: 'Стены' },
     { id: 'def', n: 'Оборона' },
     { id: 'power', n: 'Энергия' },
     { id: 'food', n: 'Еда' },
     { id: 'work', n: 'Станки' },
-    { id: 'gear', n: 'Снаряжение' },
-    { id: 'pets', n: 'Питомцы' }
-  ];   /* р1.49: скутер убран из игры (юзер) — транспорт Акта 2: броневик */
+    { id: 'builds', n: 'Постройки' },
+    { id: 'gear', n: 'Снаряжение' }
+  ];   /* р1.49: скутер убран из игры (юзер) — транспорт Акта 2: броневик; 2026-12-15: питомцы убраны (юзер), медпункт/лаборатория/пост — в «Постройки» */
 
   /* ==================== КЛАССЫ (Character) ==================== */
   const CLASSES = {
@@ -168,12 +161,7 @@
     INT:  { n: 'Интеллект', i: '🧠', d: 'Скорость разборщика (+5%/ступень), лаборатория' }
   };
 
-  /* ==================== ПИТОМЦЫ (Pets) ==================== */
-  const PETS = {
-    dog:   { n: 'Собака', i: '🐕', dmg: 18, cd: 0.9, range: 135, feed: 40, col: '#c8a06a', r: 11, speed: 155 },
-    wolf:  { n: 'Волк', i: '🐺', dmg: 32, cd: 1.0, range: 155, feed: 30, col: '#8d8d99', r: 12, speed: 170 },
-    eagle: { n: 'Орёл', i: '🦅', dmg: 12, cd: 0.7, range: 240, feed: 45, col: '#b08a52', r: 10, speed: 245 }
-  };
+  /* ==================== ПИТОМЦЫ — убраны из игры (2026-12-15, юзер) ==================== */
 
   /* ==================== ЛОКАЦИИ (Locations) ==================== */
   const REGIONS = {
@@ -260,7 +248,7 @@
    'btnHelp', 'btnSound', 'buildBar', 'buildBarText', 'btnCancelBuild', 'proTip', 'proObj',
    'mapOverlay', 'mapCanvas', 'btnCloseMap', 'btnHutMap',
    'houseOverlay', 'houseCanvas', 'btnExitHouse',
-    'levelLabel', 'classLabel', 'regionLabel', 'petLabel', 'armorLabel', 'stabChip',
+    'levelLabel', 'classLabel', 'regionLabel', 'armorLabel', 'stabChip',
    'classPick', 'meters',
    'noteChip', 'btnJournal', 'journalOverlay', 'journalList', 'journalStat', 'btnCloseJournal',
    'letterOverlay', 'letterChapter', 'letterDate', 'letterTitle', 'letterText', 'letterAuthor',
@@ -305,7 +293,6 @@
     hint: '',
     /* прогрессия */
     cls: 'survivor', xp: 0, level: 1,
-    pet: null,              // { type, x, y, hp, feedT, atkCd }
     armor: null,            // { type, reduce }
     region: 'city',
     invCollapsed: true,   // р1.50: колонка ресурсов свёрнута по умолчанию (юзер: экран не съедать)
@@ -1858,9 +1845,11 @@
     const cell = traders()[0];
     if (!cell) return;
     tr.x = cell.x; tr.y = cell.y;
-    if (tr.dead) {   // р1.29: погиб днём — вернётся утром целым
-      if (!isNight()) { tr.dead = false; tr.hp = tr.maxHp; toast('🛒 Крош вернулся в лагерь', 2600); }
-      tr.hidden = true; return;
+    if (tr.dead) {   // р1.29: погиб — вернётся утром целым (ровно на переходе ночь→день, не каждый кадр)
+      tr.hidden = true;
+      if (isNight()) tr.deadNight = true;
+      else if (tr.deadNight) { tr.deadNight = false; tr.dead = false; tr.hp = tr.maxHp; toast('🛒 Крош вернулся в лагерь', 2600); }
+      return;
     }
     tr.hidden = isNight();                                   // ночь — в котельной лагеря
     if (tr.hidden) return;
@@ -3250,7 +3239,11 @@
               state.campTrader.dead = true;
               const txy2 = state.trader || trCell;
               if (txy2) addParts(txy2.x, txy2.y, 10, '#8a6a3a');
-              toast('☠ Крош ранен — ушёл в лагерь перевязаться. Вернётся утром', 3600);
+              /* Э5-фикс: одно сообщение о ранении в день — иначе спам (юзер) */
+              if (state.campTrader.woundDay !== state.day) {
+                state.campTrader.woundDay = state.day;
+                toast('☠ Крош ранен — ушёл в лагерь перевязаться. Вернётся утром', 3600);
+              }
             }
           }
           continue;
@@ -3587,8 +3580,7 @@
     if (state.spawnT <= 0) {
       const night = isNight();
       const base = night ? 2.2 : 5.0;
-      const eagleBonus = (state.pet && state.pet.type === 'eagle') ? 0.7 : 1;
-      state.spawnT = Math.max(0.7, base * (1 + (state.day - 1) * 0.08) * eagleBonus);
+      state.spawnT = Math.max(0.7, base * (1 + (state.day - 1) * 0.08));
       if (!preAct1() && state.zombies.length < maxZ()) spawnZombie();   // р1.9/р1.18: потолок; до Акта 1 — тишина
     }
     // ночные набеги рейдеров на базу (р1.18: до Акта 1 — нет)
@@ -3603,44 +3595,6 @@
         sfx.hurt();
       }
     } else state.raidT = raidDelay;
-  }
-
-  /* ==================== ПИТОМЕЦ ==================== */
-  function updatePet(dt) {
-    const pet = state.pet;
-    if (!pet) return;
-    const def = PETS[pet.type];
-    pet.atkCd -= dt;
-    // кормление
-    pet.feedT -= dt;
-    if (pet.feedT <= 0) {
-      pet.feedT = def.feed;
-      if ((state.inv.food || 0) > 0) { state.inv.food--; flashRes('food'); }
-      else { pet.hungry = true; }
-    }
-    // следует за игроком
-    const dx = player.x - pet.x, dy = player.y - pet.y;
-    const d = Math.hypot(dx, dy) || 1;
-    if (d > 42) {
-      const spd = def.speed;
-      pet.x += (dx / d) * spd * dt;
-      pet.y += (dy / d) * spd * dt;
-    }
-    // атакует ближайшего зомби
-    if (!pet.hungry && pet.atkCd <= 0) {
-      const z = nearestZombie(pet.x, pet.y, def.range);
-      if (z) {
-        pet.atkCd = def.cd;
-        damageZombie(z, def.dmg * dmgMul(), 5);
-        addFloat(z.x, z.y, '🐾', '#f0d47a');
-        sfx.hit();
-      }
-    }
-  }
-  function buyPet(type) {
-    const def = PETS[type];
-    state.pet = { type, x: player.x - 24, y: player.y + 18, hp: 100, feedT: def.feed, atkCd: 0, hungry: false };
-    toast(def.i + ' ' + def.n + ' присоединился!');
   }
 
   /* ==================== ИГРОК ==================== */
@@ -4668,10 +4622,6 @@
       if (w.x < x0 || w.x > x1 || w.y < y0 || w.y > y1) continue;
       pushDraw(w.y, 9, w, w.x, w.y);
     }
-    if (state.pet) {
-      const pt = state.pet;
-      if (pt.x >= x0 && pt.x <= x1 && pt.y >= y0 && pt.y <= y1) pushDraw(pt.y, 4, pt, pt.x, pt.y);
-    }
     if (!(prologueActive() && state.campaign.prologue.scene === 0)) pushDraw(player.y, 5, null, player.x, player.y);   // в поездке игрок = машина (рисуется отдельно)
     drawActive.sort(byY);
   }
@@ -4709,19 +4659,7 @@
       lunge: Math.max(0, z.lungeT) / 0.15,   // V: выпад
       hp: clamp(z.hp / z.maxHp, 0, 1)
     });
-    // орёл подсвечивает врагов
-    if (state.pet && state.pet.type === 'eagle' && dist(x, y, player.x, player.y) < 340) {
-      ctx.strokeStyle = 'rgba(255,140,70,0.9)'; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(x, y, z.r + 7, 0, 6.2832); ctx.stroke();
-    }
-  }
-
-  function drawPet(pt) {
-    ART.drawPet(ctx, pt.type, pt.x, pt.y, { time: state.t, hungry: pt.hungry });
-    if (pt.hungry) {
-      ctx.font = 'bold 12px system-ui'; ctx.textAlign = 'center';
-      ctx.fillText('🍖', pt.x, pt.y - 20);
-    }
+    // орёл подсвечивал врагов — питомцы убраны (2026-12-15)
   }
 
   function drawPlayer() {
@@ -4788,7 +4726,6 @@
           break;
         case 2: drawStruct(it.ref, it.px, it.py, night); break;
         case 3: drawZombie(it.ref, it.px, it.py); break;
-        case 4: drawPet(it.ref); break;
         case 5: drawPlayer(); break;
         case 6: drawNoteSprite(it.ref); break;
         case 7: {
@@ -5446,7 +5383,7 @@
     for (const k in RES) {
       const el = document.createElement(k === 'food' ? 'button' : 'div');
       el.className = 'res' + (k === 'food' ? ' clickable' : ''); el.id = 'res-' + k;
-      /* Э5: золото рисуется слитком (icons/gold.png), остальное — эмодзи каталога */
+      /* Э5: золото рисуется монетой (icons/gold.png), остальное — эмодзи каталога */
       const icon = k === 'gold' ? '<img class="gi" src="icons/gold.png" alt="🪙">' : RES[k].i;
       el.innerHTML = icon + ' <span>' + RES[k].n + '</span> <b>0</b>';
       if (k === 'food') { el.title = 'Нажми, чтобы съесть'; el.onclick = () => eatFood(); }
@@ -5481,12 +5418,6 @@
     const reg = regionAt(Math.floor(player.x / TILE), Math.floor(player.y / TILE));
     state.region = reg;
     if (dom.regionLabel) dom.regionLabel.textContent = prologueActive() ? '📍 Трасса 47-км' : '📍 ' + REGIONS[reg].n;
-    if (dom.petLabel) {
-      dom.petLabel.textContent = state.pet
-        ? (PETS[state.pet.type].i + (state.pet.hungry ? ' голоден' : ''))
-        : '';
-      dom.petLabel.classList.toggle('hidden', !state.pet);
-    }
     if (dom.armorLabel) {
       dom.armorLabel.textContent = state.armor ? '🛡' : '';
       dom.armorLabel.classList.toggle('hidden', !state.armor);
@@ -5612,7 +5543,6 @@
       toast('🛡 ' + it.n + ' надета (−' + Math.round(it.armor * 100) + '% урона)');
       sfx.pick();
     }
-    else if (id === 'dog' || id === 'wolf' || id === 'eagle') buyPet(id);
     renderBuildList(); updateHUD();
   }
   function renderBuildList() {
@@ -5922,7 +5852,7 @@
       const data = {
         v: 12, w: WORLD_W, seed: state.seed, day: state.day, time: state.time, wave: state.wave, kills: state.kills,
         inv: state.inv, cls: state.cls, xp: state.xp, level: state.level,
-        pet: state.pet, armor: state.armor,
+        armor: state.armor,
         bonusApplied: state.bonusApplied,
         found: state.found,
         radio: state.radio, met: state.met,
@@ -5973,7 +5903,6 @@
     state.inv = Object.assign({ wood: 0, scrap: 0, elec: 0, food: 0, ammo: 0 }, data.inv || {});
     state.cls = CLASSES[data.cls] ? data.cls : 'survivor';
     state.xp = data.xp || 0; state.level = data.level || 1;
-    state.pet = data.pet || null;
     state.armor = data.armor || null;
     state.bonusApplied = !!data.bonusApplied;
     state.found = data.found || {};
@@ -6085,7 +6014,7 @@
     state.decals = []; state.corpses = []; state.flashes = []; state.casings = [];   // V: транзиент
     state.hitStop = 0; state.hitZoom = 0;
     state.leaves = []; state.dust = [];
-    state.xp = 0; state.level = 1; state.pet = null; state.armor = null;
+    state.xp = 0; state.level = 1; state.armor = null;
     state.bonusApplied = false;   // р1.49: строка вернулась (попала в удаление bike-блока)
     state.found = {};
     state.radio = false; state.meet = null; state.met = false;
@@ -6153,7 +6082,6 @@
       dt *= hitStopScale(dt);
       state.t += dt;
       updatePlayer(dt);
-      updatePet(dt);
       updateZombies(dt);
       updateBullets(dt);
       updateStructures(dt);
@@ -6293,7 +6221,7 @@
   }
 
   /* Отладочный доступ (используется автотестами, не влияет на игру) */
-  window.__zs = { state, player, ITEMS, Z_TYPES, addStruct, tryPlace, spawnZombie, killZombie, cam, CLASSES, PETS, ART, regionAt, basePos,   // р1.19
+  window.__zs = { state, player, ITEMS, Z_TYPES, addStruct, tryPlace, spawnZombie, killZombie, cam, CLASSES, ART, regionAt, basePos,   // р1.19
     hitPile, regrowPiles, STORY, openNote, syncNotes, renderJournal, storyTotal, showEpilogue, closeFinale, weatherType, weatherAmt, segNow, sfx, LOOT,
     showDialog, closeDialog, tapProp, enterScene, prologueTick, useBandage, PRO_PANELS, openChar, closeChar, npcDialog, npcTick, spawnNpcDummy, openNpcs, closeNpcs, renderNpcs, NPC_DATA,   // этап2-3: пролог + NPC
     SKILLS, addXp, xpNeeded, skillAdd, abOpen, ability, ABILITY, dmgMul,
@@ -6325,7 +6253,7 @@
     get miniMap() { return miniMap; },
     get mapMarker() { return mapMarker; },   // р1.20: для тестов карты
     useItem,   // р1.24: медикаменты
-    updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки и золота
+    updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки монет и золота
     repCamp, repAdd, repTier, repName, REP_TIERS, save, load,   // Э5: репутация лагеря и сейв v12
     deliverLeft, deliverRes, DELIVER_MAX,   // Э5: передача излишков
     campAllyTick,   // Э5: союзник лагеря на реп 100
