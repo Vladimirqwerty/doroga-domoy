@@ -1723,6 +1723,33 @@ check('база (дом или машина) в центре карты', (() =>
   Z().removeStruct(s2);
 }
 
+/* 21l. Э5: золото за редкий лут (спека §4.1) */
+{
+  goSandbox();
+  const st = Z().state;
+  const mk = (id, rarity, slot) => ({ id, slot, rarity, name: 'Э5л ' + id, base: 'b', stats: {}, col: '#fff' });
+  st.bag = [mk('n2', 2, 'trinket'), mk('n3', 3, 'trinket'), mk('n4', 4, 'trinket')];
+  st.gold = 0;
+  Z().sellItem(st.bag[0]);
+  check('Э5: редкость 2 — без премии', st.gold === 65, st.gold);
+  Z().sellItem(st.bag[0]);
+  check('Э5: редкость 3 → +5 🪙 сверх цены', st.gold === 65 + 160 + 5, st.gold);
+  Z().sellItem(st.bag[0]);
+  check('Э5: редкость 4 → +15 🪙 сверх цены', st.gold === 65 + 165 + 400 + 15, st.gold);
+}
+
+/* 21m. Э5-фикс: basePos с легаси-булевым hut не даёт NaN (источник краша ночной отрисовки) */
+{
+  goSandbox();
+  const st = Z().state;
+  st.campaign.hut = true;
+  const p = Z().basePos();
+  check('Э5-фикс: basePos(hut=true) — конечные координаты', isFinite(p.x) && isFinite(p.y), JSON.stringify(p));
+  st.campaign.hut = { cx: 10, cy: 10 };
+  const p2 = Z().basePos();
+  check('Э5-фикс: basePos(hut-объект) — центр хижины', p2.x === 10.5 * 36 && p2.y === 10.5 * 36, JSON.stringify(p2));
+}
+
 /* 22. R3: торговцы — seeded-НПС (р1.22: один «Лагерь на 52-м», только после визита Кроша) */
 {
   goSandbox();

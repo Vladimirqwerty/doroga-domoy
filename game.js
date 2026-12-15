@@ -2059,7 +2059,8 @@
   function carPos() { return { x: (CX + 0.5) * TILE, y: (CY + 2.5) * TILE }; }   /* р1.14: остов в кювете, 2 клетки ниже осевой — авария заканчивается на обочине, не на асфальте */
   function basePos() {   /* р1.19: база динамическая — остов до перехода, хижина после прибытия (Акт 1) */
     const h = state.campaign && state.campaign.hut;
-    return h ? { x: (h.cx + 0.5) * TILE, y: (h.cy + 0.5) * TILE } : carPos();
+    /* Э5-фикс: легаси-сейвы хранят hut как булев флаг — h.cx от true давал NaN в координатах базы */
+    return h && typeof h === 'object' ? { x: (h.cx + 0.5) * TILE, y: (h.cy + 0.5) * TILE } : carPos();
   }
   /* тексты кабины — подаются авто-панелями в поездке (PRO_PANELS) */
   const PRO_TXT = {
@@ -4114,9 +4115,11 @@
     const i = state.bag.indexOf(def);
     if (i < 0) return false;
     const price = sellPrice(def);
+    /* Э5: редкий лут — премия к золоту (спека §4.1): редкость 3 → +5, 4 → +15 */
+    const bonus = (def.rarity || 0) >= 4 ? 15 : (def.rarity || 0) === 3 ? 5 : 0;
     state.bag.splice(i, 1);
-    state.gold += price;
-    toast('💰 Продано: ' + def.name + ' (+' + price + ' 🪙)', 2400);
+    state.gold += price + bonus;
+    toast('💰 Продано: ' + def.name + ' (+' + price + ' 🪙' + (bonus ? ' · +' + bonus + ' 🪙 за редкость' : '') + ')', 2400);
     sfx.pick();
     renderChar();
     updateHUD();
@@ -4908,10 +4911,22 @@
 
   /* R3: имя торговца вблизи / значок 🪙 вдалеке — экранные координаты поверх темноты */
   function drawTraderHints() {
+    ctx.textAlign = 'center';
+    /* Э5: подпись Торгового поста при приближении — пост работает и ночью (спека §5.4) */
+    for (const s of state.structs) {
+      if (s.type !== 'trade_post') continue;
+      const sx = (s.x + .5) * TILE - cam.x, sy = (s.y + .5) * TILE - cam.y;
+      if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) continue;
+      if (dist(player.x, player.y, (s.x + .5) * TILE, (s.y + .5) * TILE) < 150) {
+        const bob = Math.sin(state.t * 2.2 + s.x) * 2;
+        ctx.font = 'bold 12px system-ui';
+        ctx.fillStyle = 'rgba(240,192,90,0.95)';
+        ctx.fillText('🎪 Торговый пост', sx, sy - 34 + bob);
+      }
+    }
     /* р1.31: спрятавшийся/раненый Крош — без подписи (ночь: он в котельной лагеря) */
     const T = state.campTrader;
-    if (T && (T.hidden || T.dead)) return;
-    ctx.textAlign = 'center';
+    if (T && (T.hidden || T.dead)) { ctx.textAlign = 'left'; return; }
     for (const tr of traders()) {
       const sx = tr.x - cam.x, sy = tr.y - cam.y;
       if (sx < -60 || sx > W + 60 || sy < -60 || sy > H + 60) continue;
@@ -5126,6 +5141,8 @@
   function drawNight(z) {
     const n = nightAmount();
     if (n <= 0.02) return;
+    /* Э5-фикс: один NaN-кадр (транзиент сцены/легаси-сейв) не должен убивать кадр целиком */
+    if (!isFinite(player.x + player.y + cam.x + cam.y)) return;
     const lw = lightCanvas.width, lh = lightCanvas.height;
     lctx.setTransform(1, 0, 0, 1, 0, 0);
     lctx.globalCompositeOperation = 'source-over';
@@ -6325,7 +6342,8 @@
     labTick, renderLab, openLab, closeLab, virusDuration,   // Э4: лаборатория
     get house() { return HOUSE; },   // р1.27: позиция аватара в интерьере
     input,   // р1.27: прямой доступ к вводу (тесты/браузер-проверки)
-    get WORLD_W() { return WORLD_W; }, get WORLD_H() { return WORLD_H; } };
+    get WORLD_W() { return WORLD_W; }, get WORLD_H() { return WORLD_H; },
+    get W() { return W; }, get H() { return H; } };   // Э5: размер вьюпорта — чтобы отладка камеры не делала NaN
 
   init();
 })();
