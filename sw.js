@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v31';
+const CACHE = 'zs-v32';
 const ASSETS = [
   './',
   './index.html',
@@ -12,6 +12,7 @@ const ASSETS = [
   './icons/icon-192.png',
   './icons/icon-512.png',
   './icons/icon-maskable-512.png',
+  './icons/gold.png',   // Э5: слиток золота в HUD/торговле
   './sfx/engine.mp3',
   './sfx/rain.mp3',
   './sfx/crash.mp3',

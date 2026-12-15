@@ -1003,6 +1003,37 @@ case 'hut': {
         ell(ctx, x + TILE * 0.5, y + TILE * 0.86, 1.8, 1.8, led > 0.5 ? '#ff5a4d' : '#8a4a44');
         break;
       }
+      case 'trade_post': {   /* Э5: торговый пост — навес на столбах, флаг, прилавок-ящик */
+        softShadow(ctx, x + TILE * 0.55, y + TILE * 0.94, TILE * 0.5, TILE * 0.2, 0.34);
+        // прилавок-ящик (передняя часть, читается сбоку)
+        box(ctx, x + TILE * 0.16, y + TILE * 0.72, TILE * 0.68, TILE * 0.26, 4, '#6b4f34', '#4f3a24', '#3a2a1a');
+        rect(ctx, x + TILE * 0.2, y + TILE * 0.76, TILE * 0.6, 2.4, '#8a6a45');   // крышка ящика
+        // навес на двух столбах
+        rect(ctx, x + TILE * 0.14, y + TILE * 0.5, 2.6, TILE * 0.24, '#5a4632');
+        rect(ctx, x + TILE * 0.82, y + TILE * 0.5, 2.6, TILE * 0.24, '#5a4632');
+        ctx.fillStyle = '#7a5a3a';
+        ctx.beginPath();
+        ctx.moveTo(x + TILE * 0.1, y + TILE * 0.5);
+        ctx.lineTo(x + TILE * 0.5, y + TILE * 0.28);
+        ctx.lineTo(x + TILE * 0.9, y + TILE * 0.5);
+        ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = '#a8855a'; ctx.lineWidth = 1.1;   // полосатая крыша
+        ctx.beginPath();
+        ctx.moveTo(x + TILE * 0.32, y + TILE * 0.44); ctx.lineTo(x + TILE * 0.47, y + TILE * 0.34);
+        ctx.moveTo(x + TILE * 0.68, y + TILE * 0.44); ctx.lineTo(x + TILE * 0.53, y + TILE * 0.34);
+        ctx.stroke();
+        // флаг с товаром
+        rect(ctx, x + TILE * 0.78, y + TILE * 0.08, 2, TILE * 0.34, '#8a9297');
+        ctx.fillStyle = '#e0635a';
+        ctx.beginPath();
+        ctx.moveTo(x + TILE * 0.79, y + TILE * 0.1);
+        ctx.lineTo(x + TILE * 1.02, y + TILE * 0.18);
+        ctx.lineTo(x + TILE * 0.79, y + TILE * 0.26);
+        ctx.closePath(); ctx.fill();
+        // товар на прилавке
+        ell(ctx, x + TILE * 0.42, y + TILE * 0.66, 3.2, 3.2, '#f0c05a');
+        break;
+      }
       case 'spot_light': {   // V: прожектор — мачта, голова, линза
         softShadow(ctx, x + TILE * 0.5, y + TILE * 0.92, TILE * 0.32, TILE * 0.15, 0.3);
         ctx.fillStyle = '#2c3237';                       // основание

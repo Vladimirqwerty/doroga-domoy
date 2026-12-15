@@ -97,6 +97,9 @@
     /* Э4: лаборатория — наука: анализ вируса, рецепт вакцины (ДНК-маркер — Акт 3) */
     lab:        { n: 'Лаборатория', cat: 'work', cost: { scrap: 40, alloy: 10, isotope: 2, gold: 1200 }, hp: 500, solid: 1, req: 'power_st',
                   d: 'Анализ вируса и вакцины. Нужны: электрощитовая, медпункт, Интеллект ≥ 3. 🪙 продаёт Крош.' },
+    /* Э5: Торговый пост — стационарная лавка за золото: то, чего нет в обычном луте */
+    trade_post: { n: 'Торговый пост', cat: 'work', cost: { wood: 15, scrap: 10, gold: 500 }, hp: 260, solid: 1, req: 'bench',
+                  d: 'Стационарная лавка: сплав, ткань, патроны, изотоп, химикаты. Нужна Харизма ≥ 2.' },
     /* расходники */
     medkit:     { n: 'Аптечка', cat: 'gear', cost: { cloth: 2, chem: 1 }, use: 1, req: 'bench',   /* р1.48: бинты + антисептик, электроника в аптечке нелогична */
                   d: 'Сразу +45 ❤. Тратится по нажатию.' },
@@ -329,6 +332,10 @@
     energyDebt: 0,         // R2: ⚡, потраченное умениями за тик — списывается с батарей в updatePower
     drone: null,           // R2: турель-дрон { a, t, fireT, x, y }
     gold: 0,               // R3: валюта — монеты (не ресурс инвентаря, но чип в RES-каталоге)
+    /* Э5: репутация лагеря (0..100, не убывает); объект — чтобы Акт 2 добавил zone/boiler */
+    rep: { camp: 0 },
+    campDeliver: { day: 1, n: 0 },   // Э5: дневной лимит передач излишков { day, n }
+    campAlly: null,        // Э5: союзник лагеря ночью (транзиент, в сейв не идёт)
     buyN: 0,               // R3: счётчик купленных экземпляров талисмана (у каждого свой id)
     trader: null,          // R3: открытый торговец { def, cx, cy, x, y }
     flash: 0               // вспышка от грома, затухает в render()
@@ -553,6 +560,9 @@
   function chaMul() { return 1 - Math.min(CHA_CAP, (traitEff('CHA') - 1) * TRAIT_STEP.CHA); }
   function intMul() { return 1 + (traitEff('INT') - 1) * TRAIT_STEP.INT; }
   function chaPrice(p) { return Math.round(p * chaMul()); }   // единая точка цены торговца
+  /* Э5: цена Кроша — харизма × репутация лагеря; пост торгует по фиксированной цене */
+  function campPrice(p) { return Math.round(p * chaMul() * (repCamp() >= 25 ? 0.9 : 1)); }
+  function priceOf(tr, g) { return tr.def.post ? g.price : (tr.def.camp ? campPrice(g.price) : chaPrice(g.price)); }
 
   /* Этап1/3: кампанейные перки — требования к чертам, общий пул sp с ветками R2.
      Эффекты, зависящие от будущих механик (лечение NPC — этап 3, лаборатория — этап 4,
@@ -730,6 +740,22 @@
         { id: 'respec', n: '♻️ Сброс навыков', d: 'Возвращает все очки навыков, ветки обнуляются.', price: 120 }
       ] }
   ];
+  /* Э5: Торговый пост — стационарная лавка за золото; цены фиксированные,
+     крупные партии открываются на репутации 50. В traders() не добавляется:
+     это псевдо-торговец для окна (taп по постройке). */
+  const POST_SHOP = { id: 'post', n: 'Торговый пост', i: '🎪', post: 1, jacket: '#7a5a3a', goods: [
+    { id: 'alloy',   n: '🔩 Сплав',       d: 'Крепкий металл для бетона и брони.', price: 25, qty: 5 },
+    { id: 'cloth',   n: '🧵 Ткань',       d: 'Бинты, аптечки, тряпичная броня.',   price: 10, qty: 10 },
+    { id: 'ammo',    n: '📦 Патроны',     d: 'Патроны к винтовке.',                price: 15, qty: 30 },
+    { id: 'isotope', n: '☢ Изотоп',       d: 'Стекло для ядерного генератора.',    price: 30, qty: 3 },
+    { id: 'elec',    n: '🔋 Электроника', d: 'Платы и батареи.',                   price: 15, qty: 10 },
+    { id: 'chem',    n: '⚗️ Химикаты',     d: 'Препараты для медпункта.',           price: 15, qty: 5 },
+    { id: 'alloy',   n: '🔩 Сплав ×10',   d: 'Крупная партия для стройки.',        price: 45, qty: 10, rep: 50 },
+    { id: 'isotope', n: '☢ Изотоп ×5',    d: 'Крупная партия для реактора.',       price: 45, qty: 5,  rep: 50 }
+  ] };
+  function postTrader(s) {
+    return { def: POST_SHOP, cx: s.x, cy: s.y, x: (s.x + 0.5) * TILE, y: (s.y + 0.5) * TILE };
+  }
   /* Легендарный талисман лагеря: перк фиксированный, не роллится. этап1/4: ступень 4 = «легендарное» */
   const LAZAR = { id: 'lazar', slot: 'trinket', rarity: 4, name: '💠 Медальон Лазаря',
                   perk: 'lazar', stats: {}, col: RARITY_COL[4], base: 'Медальон' };
@@ -811,8 +837,9 @@
   }
   /* --- торговый оверлей (идиома журнала: пауза, readingOpen, Escape) --- */
   function openTrade(tr) {
-    /* р1.29: торговец живой — ночью/раненый торговать не может */
-    if (state.campTrader && (state.campTrader.dead || state.campTrader.hidden)) {
+    /* р1.29: живой торговец — ночью/раненый торговать не может (только лагерный Крош;
+       Э5: Торговый пост — постройка, от campTrader не зависит) */
+    if (tr.def.camp && state.campTrader && (state.campTrader.dead || state.campTrader.hidden)) {
       toast(state.campTrader.dead ? '☠ Крош перевязывается в лагере — вернётся утром' : '🌙 Крош укрылся в котельной — вернётся к рассвету', 2800);
       return;
     }
@@ -831,6 +858,28 @@
     dom.tradeTitle.textContent = tr.def.i + ' ' + tr.def.n;
     dom.tradeGold.textContent = 'Твои монеты: ' + state.gold + ' 🪙';
     dom.tradeList.innerHTML = '';
+    /* Э5: лагерная ветка — строка репутации и блок передачи излишков */
+    if (tr.def.camp) {
+      const rep = document.createElement('div');
+      rep.className = 'trade-rep';
+      rep.textContent = '🏕 Репутация: ' + repCamp() + '/100 (' + repName() + ')';
+      dom.tradeList.appendChild(rep);
+      const box = document.createElement('div');
+      box.className = 'trade-deliver';
+      const cap = document.createElement('div');
+      cap.className = 'tiny';
+      cap.textContent = 'Сегодня: ' + (DELIVER_MAX - deliverLeft()) + '/' + DELIVER_MAX;
+      box.appendChild(cap);
+      for (const id of DELIVER_RES) {
+        const b = document.createElement('button');
+        b.className = 'mini-btn';
+        b.textContent = RES[id].i + ' ×10';
+        b.disabled = (state.inv[id] || 0) < 10 || deliverLeft() <= 0;
+        b.onclick = () => { deliverRes(id); renderTrade(tr); };
+        box.appendChild(b);
+      }
+      dom.tradeList.appendChild(box);
+    }
     for (const g of tr.def.goods) {
       const row = document.createElement('div');
       row.className = 'trade-item';
@@ -838,17 +887,22 @@
       info.className = 'trade-info';
       info.innerHTML = '<b>' + g.n + '</b><br><span class="tiny">' + g.d + '</span>';
       row.appendChild(info);
+      const price = priceOf(tr, g);
+      const locked = g.rep && repCamp() < g.rep;   // Э5: крупные партии — замок до реп 50
       const b = document.createElement('button');
-      b.className = 'mini-btn';
-      b.innerHTML = '🪙 ' + chaPrice(g.price);   // этап1/2: скидка харизмы
-      b.disabled = state.gold < chaPrice(g.price);
+      b.className = 'mini-btn' + (locked ? ' locked' : '');
+      b.innerHTML = (locked ? '🔒 ' : '🪙 ') + price;   // этап1/2: скидка харизмы; Э5: + репутация у Кроша
+      b.disabled = locked || state.gold < price;
+      if (g.rep) b.title = 'Нужна репутация лагеря ' + g.rep;
       b.onclick = () => { buyGood(tr, g); };
       row.appendChild(b);
       dom.tradeList.appendChild(row);
     }
   }
   function buyGood(tr, g) {
-    const price = chaPrice(g.price);
+    const price = priceOf(tr, g);
+    /* Э5: крупные партии Торгового поста — нужна репутация лагеря */
+    if (g.rep && repCamp() < g.rep) { toast('🏕 Нужна репутация лагеря ' + g.rep); return false; }
     if (state.gold < price) { toast('🪙 Не хватает монет: нужно ' + price); return false; }
     if (g.id === 'respec') {
       state.gold -= price;
@@ -869,7 +923,7 @@
       return true;
     }
     state.gold -= price;
-    state.inv[g.id] = (state.inv[g.id] || 0) + 1;
+    state.inv[g.id] = (state.inv[g.id] || 0) + (g.qty || 1);   // Э5: пачки Торгового поста
     toast('Куплено: ' + g.n, 2200);
     sfx.pick();
     renderTrade(tr); updateHUD();
@@ -1378,6 +1432,8 @@
     if (i >= 0) state.structs.splice(i, 1);
     state.occ.delete(s.x + ',' + s.y);
     if (s.type === 'radio_st') { state.radio = false; state.meet = null; }
+    /* Э5: снос Торгового поста при открытой лавке — закрываем окно, чтобы не висело над пустым местом */
+    if (s.type === 'trade_post' && state.trader && state.trader.def && state.trader.def.post) closeTrade();
     // pickMeetCell() детерминирован: перестановка рации вернёт ту же точку встречи
   }
   const isSolidCell = (x, y) => {
@@ -1821,6 +1877,30 @@
       sfx.pick();
     }
   }
+  /* Э5: боец лагеря на репутации 100 — ночью у базы, стреляет по зомби.
+     Транзиент: в сейв не пишется, восстанавливается из репутации. */
+  function campAllyTick(dt) {
+    if (repCamp() < 100) { state.campAlly = null; return; }
+    if (!isNight() || !state.zombies.length) { state.campAlly = null; return; }
+    if (!state.campAlly) {
+      const b = basePos();
+      state.campAlly = { x: b.x + 46, y: b.y - 24, hp: 120, maxHp: 120, shootT: 0, dead: false };
+    }
+    const a = state.campAlly;
+    if (a.dead) return;                      // до рассвета не возвращается
+    a.shootT -= dt;
+    let best = null, bd = 300 * 300;
+    for (const z of state.zombies) {
+      const d2 = (z.x - a.x) ** 2 + (z.y - a.y) ** 2;
+      if (d2 < bd) { bd = d2; best = z; }
+    }
+    if (best && a.shootT <= 0) {
+      a.shootT = 0.8;
+      shoot(a.x, a.y - 14, best.x, best.y, 24, 'p');
+      addFloat(a.x, a.y - 30, 'бах!', '#e0b062', 0.6);
+      sfx.pick();
+    }
+  }
   /* Этап 3: окно «Люди» */
   function renderNpcs() {
     dom.npcList.innerHTML = '';
@@ -1990,7 +2070,7 @@
     case:  { chapter: 'Утро. Салон', title: '🧰 Кейс', text: 'Служебный. Пломба целая — не открывался.\nВнутри — хладо-контейнер с вакциной «Вектор-4».' }
   };
   function newCampaign() {
-    return { stability: 50, lazarus: null,
+    return { stability: 50, lazarus: null, repTiers: {},
       prologue: { scene: 0, sceneT: 0, found: {}, doorTaps: 0, bleed: false, groanT: 0, fade: 0, boom: false, armBandage: false,
         ride: { sci: null, sciSpawned: false, hitSci: false, hitTree: false, angle: 0 },
         it: { medkit: 0, bandage: 0, antibiotic: 0, vaccine: 0 } } };
@@ -3095,6 +3175,18 @@
         if (wd < d * 1.25 && wd < 520 && wd < dd0) { tx = w.x - z.x; ty = w.y - z.y; td = wd; tgtWild = w; }
       }
       const wddx0 = tx, wddy0 = ty, wdd0 = td;
+      /* Э5: союзник лагеря — ещё одна цель: ближе и живой, зомби идут на него */
+      const ally = state.campAlly && !state.campAlly.dead ? state.campAlly : null;
+      let tgtAlly = null, adx0 = 0, ady0 = 0, ad0 = 0;
+      if (ally) {
+        const ad = Math.hypot(ally.x - z.x, ally.y - z.y) || 1;
+        const rival = tgtWild || tgtTrader ? td : d;   // приоритет: уже выбранная цель или игрок
+        if (ad < d * 1.25 && ad < 520 && ad < rival) {
+          tx = ally.x - z.x; ty = ally.y - z.y; td = ad;
+          tgtAlly = ally; tgtWild = null; tgtTrader = false;
+          adx0 = tx; ady0 = ty; ad0 = ad;
+        }
+      }
       /* р1.9: дальние зомби деспаунятся — мир не копит пул за спиной; рейдеры идут на базу, их не трогаем */
       if (!z.raider && d > 1500) { state.zombies.splice(i, 1); continue; }
       z.face = Math.atan2(dy, dx);
@@ -3125,7 +3217,7 @@
       }
 
       // дальний зомби — бродит (р1.29: если цель торговец — не бродим, а идём)
-      if (!tgtTrader && d > 420) {
+      if (!tgtTrader && !tgtAlly && d > 420) {
         z.wander += dt * 0.6;
         const tx = z.x + Math.cos(z.wander) * 40, ty = z.y + Math.sin(z.wander) * 40;
         z.x += (tx - z.x) * 0.4 * dt; z.y += (ty - z.y) * 0.4 * dt;
@@ -3163,6 +3255,21 @@
           continue;
         }
       }
+      /* Э5: атака союзника лагеря — живой NPC, до рассвета не возвращается */
+      else if (tgtAlly) {
+        if (td < z.r + 18) {
+          if (z.atkCd <= 0) {
+            z.atkCd = Z_TYPES[z.type].cd; z.lungeT = 0.15;
+            ally.hp -= z.dmg;
+            if (ally.hp <= 0 && !ally.dead) {
+              ally.hp = 0; ally.dead = true;
+              addParts(ally.x, ally.y, 10, '#8a6a3a');
+              toast('🏕 Союзник лагеря ранен — вернётся следующей ночью', 3600);
+            }
+          }
+          continue;
+        }
+      }
 
       // атака игрока
       else if (d < z.r + player.r + 4) {
@@ -3180,7 +3287,7 @@
 
       // движение с обходом препятствий (р1.29: вектор цели — игрок или торговец)
       const spd = z.spd * (night ? 1.08 : 1) * spotSlowFactor(z);   // V: прожектор замедляет
-      const gvx = tgtWild ? wddx0 : ddx0, gvy = tgtWild ? wddy0 : ddy0, gvd = tgtWild ? wdd0 : dd0;   // Э4: цель — игрок или дикий
+      const gvx = tgtAlly ? adx0 : tgtWild ? wddx0 : ddx0, gvy = tgtAlly ? ady0 : tgtWild ? wddy0 : ddy0, gvd = tgtAlly ? ad0 : tgtWild ? wdd0 : dd0;   // Э4/Э5: цель — игрок/дикий/союзник
       let nx = z.x + (gvx / (gvd || 1)) * spd * dt, ny = z.y + (gvy / (gvd || 1)) * spd * dt;
       const before = { x: z.x, y: z.y };
       z.x = nx; z.y = ny;
@@ -3966,7 +4073,8 @@
     }
     if (dom.journalStat) dom.journalStat.textContent = 'Найдено ' + foundCount() + ' из ' + storyTotal() +
       ' · 🏥 Спасено: ' + (state.npcs.filter(n => n.saved).length + state.campSaved.length) +
-      ' (в лагере: ' + state.campSaved.length + ')';   // Э4: счётчик спасений
+      ' (в лагере: ' + state.campSaved.length + ')' +
+      ' · ⛺ Лагерь: ' + repCamp() + '/100 (' + repName() + ')';   // Э4: счётчик спасений; Э5: репутация
   }
   function openJournal() {
     renderJournal();
@@ -4237,6 +4345,49 @@
     toast('🤝 ' + p.name + ': «' + WILD_THANKS[p.ph % WILD_THANKS.length] + '»', 4200);
     renderNpcs(); updateHUD();
   }
+  /* ==================== Э5: РЕПУТАЦИЯ ЛАГЕРЯ ====================
+     0..100, не убывает. Пороги дают бонусы; объект state.rep — чтобы Акт 2
+     добавил поселения (промзона, котельная) без миграции сейва. */
+  const REP_TIERS = [[100, 'Лагерь — семья'], [75, 'Кровный друг'], [50, 'Надёжный партнёр'], [25, 'Свой человек'], [0, 'Незнакомец']];
+  function repCamp() { return (state.rep && state.rep.camp) || 0; }
+  function repTier() { for (const [t] of REP_TIERS) if (repCamp() >= t) return t; return 0; }
+  function repName() { for (const [t, n] of REP_TIERS) if (repCamp() >= t) return n; return 'Незнакомец'; }
+  function repAdd(n) {
+    const before = repTier();
+    state.rep.camp = clamp(repCamp() + Math.max(0, n), 0, 100);
+    const now = repTier();
+    if (now > before) {
+      if (!state.campaign.repTiers) state.campaign.repTiers = {};
+      for (const [t, name] of REP_TIERS) {
+        if (t > before && t <= now && !state.campaign.repTiers[t]) {
+          state.campaign.repTiers[t] = true;
+          toast('🏕 Лагерь: ' + name + ' (' + t + '/100)', 3200);
+        }
+      }
+    }
+    return state.rep.camp;
+  }
+  /* Э5: передача излишков — 3 партии в день, +15 🪙 и +5 реп (перк «Дипломат» +25%) */
+  const DELIVER_RES = ['wood', 'scrap', 'food', 'elec'];
+  const DELIVER_MAX = 3;
+  function deliverLeft() {
+    const d = state.campDeliver || { day: state.day, n: 0 };
+    return d.day === state.day ? Math.max(0, DELIVER_MAX - d.n) : DELIVER_MAX;
+  }
+  function deliverRes(id) {
+    if (DELIVER_RES.indexOf(id) < 0) return false;
+    if (deliverLeft() <= 0) { toast('🏕 Лагерь принял дневную норму — приходи завтра', 2600); return false; }
+    if ((state.inv[id] || 0) < 10) { toast('Нужно 10 ' + RES[id].n + ' для передачи', 2400); return false; }
+    const sameDay = state.campDeliver && state.campDeliver.day === state.day;
+    state.campDeliver = { day: state.day, n: (sameDay ? state.campDeliver.n : 0) + 1 };
+    state.inv[id] -= 10;
+    state.gold += 15;
+    const gain = perkOwned('diplomat') ? 6 : 5;
+    repAdd(gain);
+    toast('🏕 Передано: ' + RES[id].i + ' ×10 · +15 🪙 · +' + gain + ' репутации', 2800);
+    sfx.pick(); buildInv(); updateHUD();
+    return true;
+  }
   /* Э4: отправленные в котельную — живые люди у лагеря; посылка через 1–2 дня (seeded) */
   const CAMP_SALT = 0x6C073A;
   function campSavedPos(i) {
@@ -4249,7 +4400,8 @@
     state.patients = state.patients.filter(x => x !== p);
     const i = state.campSaved.length;
     const r = mulberry32((state.seed ^ (CAMP_SALT + i * 131)) >>> 0);
-    const gDays = 1 + ((r() * 2) | 0);
+    const gDays0 = 1 + ((r() * 2) | 0);
+    const gDays = repCamp() >= 75 ? 1 : gDays0;   // Э5: «Кровный друг» — посылка через 1 день
     state.campSaved.push({ id: 'camp' + state.wildN + '_' + i, name: p.name, ph: p.ph,
       giftDay: state.day + gDays, giftDone: false, giftFood: 3 + ((r() * 3) | 0), giftGold: 8 + ((r() * 8) | 0) });
     state.campaign.stability = (state.campaign.stability || 50) + 5;
@@ -4265,7 +4417,8 @@
       c.giftDone = true;
       state.inv.food = (state.inv.food || 0) + c.giftFood;
       state.gold += c.giftGold;
-      toast('📦 Посылка от лагеря (' + c.name + '): 🍎 ' + c.giftFood + ' 🪙 ' + c.giftGold, 4200);
+      repAdd(2);   // Э5: посылка — вклад в репутацию
+      toast('📦 Посылка от лагеря (' + c.name + '): 🍎 ' + c.giftFood + ' 🪙 ' + c.giftGold + ' · +2 реп', 4200);
       sfx.pick();
       buildInv(); updateHUD();
     }
@@ -4390,6 +4543,11 @@
         if (busy) { toast('🏥 Нужны 2×2 свободные клетки — дом больше одной клетки'); return false; }
         if (!cellInRange(nx, ny)) { toast('🏥 Дальняя часть дома слишком далеко — подойди ближе'); return false; }
       }
+    }
+    /* Э5: торговый пост — нужна Харизма ≥ 2: с торговцами надо уметь договариваться */
+    if (type === 'trade_post' && ((state.traits && state.traits.CHA) || 1) < 2) {
+      toast('🗣 Нужна Харизма ≥ 2 — с торговцами надо уметь договариваться');
+      return false;
     }
     if (!canPlace(type, cx, cy)) return false;
     const bc = buildCost(type, cx, cy);   // Э4: аура «Стройки» учитывает клетку; каталог не мутируется
@@ -4727,6 +4885,24 @@
         colors: { skin: '#d9c3a4', jacket: '#7a8a6a', pants: '#4a4034', hair: '#2a2018' },
         scale: 1
       });
+    }
+    /* Э5: союзник лагеря (реп 100) — камуфляж, лицом к зомби, полоска HP при уроне */
+    const Al = state.campAlly;
+    if (Al) {
+      const fx = Al.x - cam.x, fy = Al.y - cam.y;
+      if (fx > -60 && fx < W + 60 && fy > -60 && fy < H + 60) {
+        ART.drawHuman(ctx, Al.x, Al.y, {
+          phase: state.t * 0.5,
+          face: -Math.PI / 2,
+          colors: { skin: '#c8b190', jacket: '#5a6b50', pants: '#3a4034', hair: '#241a12' },
+          scale: 1
+        });
+        if (Al.hp < Al.maxHp) {
+          ctx.fillStyle = 'rgba(10,10,12,.7)'; ctx.fillRect(Al.x - 16, Al.y - 30, 32, 5);
+          ctx.fillStyle = Al.hp < Al.maxHp * 0.35 ? '#e4635a' : '#8fd07a';
+          ctx.fillRect(Al.x - 15, Al.y - 29, 30 * Math.max(0, Al.hp / Al.maxHp), 3);
+        }
+      }
     }
   }
 
@@ -5253,7 +5429,9 @@
     for (const k in RES) {
       const el = document.createElement(k === 'food' ? 'button' : 'div');
       el.className = 'res' + (k === 'food' ? ' clickable' : ''); el.id = 'res-' + k;
-      el.innerHTML = RES[k].i + ' <span>' + RES[k].n + '</span> <b>0</b>';
+      /* Э5: золото рисуется слитком (icons/gold.png), остальное — эмодзи каталога */
+      const icon = k === 'gold' ? '<img class="gi" src="icons/gold.png" alt="🪙">' : RES[k].i;
+      el.innerHTML = icon + ' <span>' + RES[k].n + '</span> <b>0</b>';
       if (k === 'food') { el.title = 'Нажми, чтобы съесть'; el.onclick = () => eatFood(); }
       if (k === 'gold') { el.title = 'Монеты — трать у торговцев'; el.classList.add('gold'); }   // R3: не кликабельный
       dom.invBar.appendChild(el);
@@ -5605,6 +5783,10 @@
             : state.structs.find(m2 => m2.type === 'medpost' && Math.abs(m2.x - ms.x) <= 1 && Math.abs(m2.y - ms.y) <= 1) || ms;
           if (dist(player.x, player.y, (mpAnchor.x + .5) * TILE, (mpAnchor.y + .5) * TILE) < 4.4 * TILE) { openMedpost(); return; }
         }
+        /* Э5: тап по Торговому посту вблизи — стационарная лавка (радиус как у лаборатории) */
+        const po = state.structs.find(s => s.type === 'trade_post' &&
+          Math.abs((s.x + .5) * TILE - c.wx) < TILE * 0.9 && Math.abs((s.y + .5) * TILE - c.wy) < TILE * 0.9);
+        if (po && dist(player.x, player.y, (po.x + .5) * TILE, (po.y + .5) * TILE) < 3.4 * TILE) { openTrade(postTrader(po)); return; }
         const tr = nearestTrader(c.wx, c.wy, 62);
         if (tr) { openTrade(tr); return; }
         const nt = nearestNote(c.wx, c.wy, 62);
@@ -5721,7 +5903,7 @@
   function save() {
     try {
       const data = {
-        v: 11, w: WORLD_W, seed: state.seed, day: state.day, time: state.time, wave: state.wave, kills: state.kills,
+        v: 12, w: WORLD_W, seed: state.seed, day: state.day, time: state.time, wave: state.wave, kills: state.kills,
         inv: state.inv, cls: state.cls, xp: state.xp, level: state.level,
         pet: state.pet, armor: state.armor,
         bonusApplied: state.bonusApplied,
@@ -5739,6 +5921,8 @@
         lab: state.lab,   // Э4: исследования лаборатории
         props: state.props.map(p => ({ id: p.id, x: p.x, y: p.y, kind: p.kind, used: !!p.used })),   // этап2: пропсы пролога
         gold: state.gold,   // R3: монеты
+        rep: state.rep,   // Э5: репутация лагеря { camp }
+        campDeliver: state.campDeliver,   // Э5: дневной лимит передач — иначе перезагрузка = ферма репутации
         buyN: state.buyN,   // R3: счётчик покупок талисмана — держит id уникальными между сессиями
         notes: state.notes.map(n => ({ id: n.id, cx: n.cx, cy: n.cy })),
         player: { x: player.x, y: player.y, hp: player.hp, food: player.food, maxHp: player.maxHp },
@@ -5756,12 +5940,14 @@
   function load() {
     let data;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
-    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5 && data.v !== 6 && data.v !== 7 && data.v !== 8 && data.v !== 9 && data.v !== 10 && data.v !== 11)) return false;
+    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5 && data.v !== 6 && data.v !== 7 && data.v !== 8 && data.v !== 9 && data.v !== 10 && data.v !== 11 && data.v !== 12)) return false;
     // мир вырос с 64 до 72 — сдвигаем старые координаты к новому центру
     const shift = data.v >= 3 ? 0 : (WORLD_W - 64) / 2;
     state.seed = data.seed || state.seed;
     /* р1.20: сектор Акта 1 — мир генерируется по своему сиду; campaign нужен generateWorld'у */
     state.campaign = data.campaign || {};
+    /* Э5: пороги репутации живут в кампании; миграция v11 — пустой набор */
+    if (!state.campaign.repTiers) state.campaign.repTiers = {};
     if (state.campaign.sector === 'act1' && state.campaign.act1Seed) state.seed = state.campaign.act1Seed;
     generateWorld(state.seed);
     /* р1.29: живой торговец восстанавливается из флага (позиция детерминирована сидом) */
@@ -5784,6 +5970,11 @@
     state.sp = data.sp || 0;   // R2
     if (data.v < 7) state.sp = Math.max(0, (data.level || 1) - 1);   // R2: миграция — считаем, что очки копились с 1 уровня
     state.gold = data.gold || 0;   // R3: миграция v7→v8 — монет ещё не было, золото с нуля
+    /* Э5: репутация и дневной лимит передач; у v11 их нет — дефолты */
+    state.rep = { camp: (data.rep && data.rep.camp) || 0 };
+    state.campDeliver = data.campDeliver || { day: state.day, n: 0 };
+    if (state.campDeliver.day !== state.day) state.campDeliver = { day: state.day, n: 0 };
+    state.campAlly = null;   // Э5: союзник — транзиент, старый объект не должен протечь в загруженную сессию
     state.buyN = data.buyN || 0;   // R3: без него повторная покупка даст дубликат id талисмана
     /* этап1/5: RPG-поля кампании; миграция v<9 — ретроактивные очки черт, как sp-миграция v<7 */
     state.traits = data.traits || { STR: 1, PER: 1, END: 1, CHA: 1, INT: 1 };
@@ -5892,6 +6083,7 @@
     state.lab = { virus: 0, vaccine: 0 };   // Э4: лаборатория
     state.campaign = newCampaign(); state.props = [];   // этап2: кампания — новая игра всегда с пролога (сцена 0)
     state.gold = 0;   // R3: монеты сброшены
+    state.rep = { camp: 0 }; state.campDeliver = { day: 1, n: 0 }; state.campAlly = null;   // Э5: репутация/лимит/союзник
     state.buyN = 0;   // R3: счётчик покупок сброшен (сумка пуста)
     state.abcd = { dash: 0, heal: 0, drone: 0 }; state.drone = null;    // R2: умения сброшены
     state.energyDebt = 0;   // R2: энергодолг — транзиент, в save() не пишется
@@ -5950,7 +6142,7 @@
       updateStructures(dt);
       updatePower(dt);
       updateWaves(dt);
-      if (!prologueActive()) { npcTick(dt); updateTrader(dt); wildTick(dt); campSavedTick(); labTick(dt); }   // Этап 3/р1.29/Э4: спутник + торговец + дикие + лагерь + лаборатория
+      if (!prologueActive()) { npcTick(dt); updateTrader(dt); campAllyTick(dt); wildTick(dt); campSavedTick(); labTick(dt); }   // Этап 3/р1.29/Э4: спутник + торговец + дикие + лагерь + лаборатория
       updateParts(dt);
       updateAmbient(dt);
       updateWeather(dt);
@@ -6088,7 +6280,7 @@
     hitPile, regrowPiles, STORY, openNote, syncNotes, renderJournal, storyTotal, showEpilogue, closeFinale, weatherType, weatherAmt, segNow, sfx, LOOT,
     showDialog, closeDialog, tapProp, enterScene, prologueTick, useBandage, PRO_PANELS, openChar, closeChar, npcDialog, npcTick, spawnNpcDummy, openNpcs, closeNpcs, renderNpcs, NPC_DATA,   // этап2-3: пролог + NPC
     SKILLS, addXp, xpNeeded, skillAdd, abOpen, ability, ABILITY, dmgMul,
-    TRAITS, TRAIT_KEYS, traitAdd, traitEff, strMul, perLootMul, chaMul, intMul, chaPrice,   // этап1/2
+    TRAITS, TRAIT_KEYS, traitAdd, traitEff, strMul, perLootMul, chaMul, intMul, chaPrice, campPrice, priceOf,   // этап1/2; Э5: цена Кроша/поста
     CAMP_PERKS, perkAdd, perkOwned, perkReqOk,   // этап1/3
     renderSkills, openSkills, closeSkills, buildCost,
     get skills() { return state.skills; },
@@ -6096,6 +6288,7 @@
     get abcd() { return state.abcd; },
     meleeDmg, shotDmg, armorReduce, xpMul, speedMul, equipItem, takeOff, renderChar,
     sellItem, sellPrice, traders, buyGood, resetSkills, openTrade, closeTrade, GOLD_CHANCE, GOLD_MAX,   // R3
+    POST_SHOP, postTrader,   // Э5: торговый пост — псевдо-торговец для лавки
     bagCap, LAZAR,   // этап1/4
     addDecal, addFlash, addCorpse, addParts,   // V: транзиент-визуал
     addBlood, addChips, materialOf, damageZombie,   // V2: кровь и щепки
@@ -6115,6 +6308,10 @@
     get miniMap() { return miniMap; },
     get mapMarker() { return mapMarker; },   // р1.20: для тестов карты
     useItem,   // р1.24: медикаменты
+    updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки и золота
+    repCamp, repAdd, repTier, repName, REP_TIERS, save, load,   // Э5: репутация лагеря и сейв v12
+    deliverLeft, deliverRes, DELIVER_MAX,   // Э5: передача излишков
+    campAllyTick,   // Э5: союзник лагеря на реп 100
     exitPrologue, enterAct1, enterHouse, exitHouse, startHutQuest, houseTap,   // р1.27: отладочные хуки (тесты/браузер)
     generateWorld,   // Э4: прямой вызов генерации по фиксированному сиду (тесты)
     spawnWild, stabilizeWild, wildTick, damageWild,   // Э4: дикие заражённые

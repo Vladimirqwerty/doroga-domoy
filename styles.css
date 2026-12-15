@@ -162,6 +162,9 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   font-variant-numeric:tabular-nums;transition:border-color .15s ease}
 .res span{color:var(--muted);font-size:11px;font-weight:600}
 .res b{font-weight:800}
+/* Э5: слиток золота вместо эмодзи — в HUD и в шапке торговли */
+.gi{width:1em;height:1em;vertical-align:-0.14em}
+.trade-wallet{display:flex;align-items:center;gap:6px}
 .res.low{color:#e4635a}
 .res.low b{color:#e4635a}
 .res.clickable{cursor:pointer;border-color:rgba(126,224,129,.45);background:linear-gradient(180deg,rgba(38,52,42,.92),rgba(18,26,20,.92));pointer-events:auto}
@@ -325,6 +328,11 @@ body.in-house #btnHarvest{ display:none !important; }
 .trade-info { flex: 1; min-width: 0; font-size: 13px; color: #e8f2ea; }
 .trade-info .tiny { color: #9fb0a4; }
 .trade-item .mini-btn { flex: none; }
+/* Э5: репутация и передачи в окне Кроша; замок крупных партий */
+.trade-rep { font-size: 12px; color: #cfe0cf; margin: 2px 0 4px; }
+.trade-deliver { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 6px; padding-bottom: 6px; border-bottom: 1px solid var(--line); }
+.trade-deliver .tiny { grid-column: 1 / -1; color: #9fb0a4; }
+.mini-btn.locked { opacity: 0.55; }
 #tradeGold { color: #f0c05a; font-weight: 700; }
 .res.gold b { color: #f0c05a; }
 .paper-body{font-family:Georgia,"Times New Roman",serif;font-size:15px;line-height:1.62;color:#3a3325;
