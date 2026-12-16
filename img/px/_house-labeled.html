@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<title>Хижина: номера предметов + уменьшенный вариант</title>
+<style>
+  body{background:#0e0b06;color:#e8d9b8;font-family:system-ui,sans-serif;margin:0;padding:14px;display:flex;flex-direction:column;align-items:center;gap:16px}
+  h1{font-size:16px;margin:0}
+  h2{font-size:13px;margin:0 0 6px;color:#c9b587}
+  .row{display:flex;flex-wrap:wrap;gap:18px;justify-content:center}
+  .col{display:flex;flex-direction:column;align-items:center}
+  canvas{display:block;width:min(92vw,620px);height:auto;image-rendering:pixelated;border:2px solid #6b4a2e;border-radius:6px}
+  .legend{font-size:12px;line-height:1.7;background:#161009;border:1px solid #3a2c1a;border-radius:6px;padding:8px 10px;color:#d9c9a8;width:min(92vw,620px)}
+  .legend b{color:#ffd87a}
+  .num{color:#ff6b5a;font-weight:800}
+</style>
+</head>
+<body>
+<h1>Хижина: что за предметы (номера) + уменьшенный вариант (снизу)</h1>
+
+<h2>Текущая комната (620×460) — предметы подписаны номерами</h2>
+<canvas id="room" width="620" height="460"></canvas>
+<div class="legend">
+  <div><span class="num">1</span> Окно <span class="num">2</span> Трофей (голова волка) <span class="num">3</span> Доска с инструментами</div>
+  <div><span class="num">4</span> Кровать (тап — сон) <span class="num">5</span> Тумбочка <span class="num">6</span> Шкаф</div>
+  <div><span class="num">7</span> Камин с огнём <span class="num">8</span> Верстак (тап — крафт) <span class="num">9</span> Табурет у верстака</div>
+  <div><span class="num">10</span> Обеденный стол <span class="num">11</span> Табуреты <span class="num">12</span> Сундук</div>
+  <div><span class="num">13</span> Ковёр <span class="num">14</span> Растения в кадках <span class="num">15</span> Дверь (тап — выход)</div>
+</div>
+
+<h2>Уменьшенный вариант (460×360) — комнаты ниже, пустого пола меньше, всё плотнее</h2>
+<canvas id="room2" width="460" height="360"></canvas>
+
+<script>
+const R = {};
+let need = ['props','walls','furnace','bench'], loaded = 0;
+for (const n of need) { R[n] = new Image(); R[n].onload = () => { if (++loaded === need.length) draw(); }; R[n].src = '/img/px/' + n + '.png'; }
+const P = (g, sx,sy,sw,sh,dx,dy) => g.drawImage(R.props, sx,sy,sw,sh, dx,dy, sw,sh);
+
+function drawFloor(g, W, H, rows) {
+  for (let ty = 3; ty < rows; ty++) for (let tx = 0; tx < W/32; tx++)
+    g.drawImage(R.walls, 0, 576, 48, 64, tx * 32, ty * 32, 48, 64);
+  for (let tx = 0; tx < W/32; tx++) g.drawImage(R.walls, 480, 64, 32, 64, tx * 32, 0, 32, 64);
+  for (let ty = 3; ty < rows; ty++) {
+    g.drawImage(R.walls, 192, 0, 32, 32, 0, ty * 32, 32, 32);
+    g.drawImage(R.walls, 192, 0, 32, 32, W - 32, ty * 32, 32, 32);
+  }
+  const aoS = g.createLinearGradient(0, 0, 20, 0);
+  aoS.addColorStop(0, 'rgba(8,5,2,0.5)'); aoS.addColorStop(1, 'rgba(8,5,2,0)');
+  g.fillStyle = aoS; g.fillRect(0, 0, 20, H);
+  g.save(); g.translate(W, 0); g.scale(-1, 1); g.fillStyle = aoS; g.fillRect(0, 0, 20, H); g.restore();
+}
+function light(g, W, H) {
+  g.globalCompositeOperation = 'lighter';
+  const stove = g.createRadialGradient(W-60, 90, 8, W-60, 115, Math.min(W,H)*0.42);
+  stove.addColorStop(0, 'rgba(255,140,70,0.24)'); stove.addColorStop(1, 'rgba(255,120,50,0)');
+  g.fillStyle = stove; g.fillRect(0, 0, W, H);
+  g.globalCompositeOperation = 'source-over';
+  const aoB = g.createLinearGradient(0, H, 0, H - 34);
+  aoB.addColorStop(0, 'rgba(10,6,3,0.45)'); aoB.addColorStop(1, 'rgba(10,6,3,0)');
+  g.fillStyle = aoB; g.fillRect(0, H - 34, W, 34);
+  const vg = g.createRadialGradient(W/2, H*0.46, H*0.4, W/2, H/2, H*0.92);
+  vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,4,2,0.6)');
+  g.fillStyle = vg; g.fillRect(0, 0, W, H);
+}
+function badge(g, x, y, n) {
+  g.fillStyle = 'rgba(20,8,4,0.85)'; g.beginPath(); g.arc(x, y, 9, 0, 6.2832); g.fill();
+  g.strokeStyle = '#ffd87a'; g.lineWidth = 1.5; g.beginPath(); g.arc(x, y, 9, 0, 6.2832); g.stroke();
+  g.fillStyle = '#ffd87a'; g.font = 'bold 11px system-ui'; g.textAlign = 'center'; g.textBaseline = 'middle';
+  g.fillText(n, x, y + 0.5);
+  g.textAlign = 'left'; g.textBaseline = 'alphabetic';
+}
+
+function draw() {
+  /* ===== ТЕКУЩАЯ комната 620×460 ===== */
+  const g = document.getElementById('room').getContext('2d');
+  g.imageSmoothingEnabled = false;
+  drawFloor(g, 620, 460, 15);
+  P(g, 64, 192, 32, 32, 115, 19);      // 1 окно
+  P(g, 544, 0, 32, 32, 230, 19);       // 2 трофей
+  P(g, 128, 96, 48, 32, 170, 21);      // 3 доска с инструментом
+  P(g, 0, 288, 32, 72, 13, 50);        // 4 кровать
+  P(g, 224, 32, 32, 32, 46, 77);       // 5 тумбочка
+  P(g, 32, 96, 32, 64, 6, 102);        // 6 шкаф
+  g.drawImage(R.furnace, 24, 80, 48, 80, 274, 42, 48, 80);  // 7 камин
+  g.drawImage(R.bench, 48, 64, 48, 64, 270, 122, 48, 64);   // 8 верстак
+  P(g, 96, 64, 16, 24, 264, 150);      // 9 табурет верстака
+  P(g, 0, 0, 64, 32, 74, 125);         // 10 стол
+  P(g, 96, 64, 16, 24, 77, 154); P(g, 96, 64, 16, 24, 118, 154);  // 11 табуреты
+  P(g, 224, 32, 32, 32, 24, 157);      // 12 сундук
+  P(g, 352, 352, 32, 32, 122, 150); P(g, 384, 352, 32, 32, 154, 150);
+  P(g, 352, 352, 32, 32, 122, 182); P(g, 384, 352, 32, 32, 154, 182);  // 13 ковёр
+  P(g, 48, 352, 16, 32, 286, 56);      // 14 растение
+  P(g, 48, 352, 16, 32, 19, 198);      // 14 растение
+  P(g, 288, 224, 32, 48, 150, 396);    // 15 дверь
+  light(g, 620, 460);
+  badge(g, 131, 26, 1); badge(g, 246, 26, 2); badge(g, 176, 28, 3);
+  badge(g, 29, 82, 4); badge(g, 62, 88, 5); badge(g, 22, 132, 6);
+  badge(g, 298, 78, 7); badge(g, 294, 146, 8); badge(g, 272, 162, 9);
+  badge(g, 106, 140, 10); badge(g, 85, 166, 11); badge(g, 40, 172, 12);
+  badge(g, 150, 166, 13); badge(g, 294, 70, 14); badge(g, 166, 418, 15);
+
+  /* ===== УМЕНЬШЕННЫЙ вариант 460×360 ===== */
+  const g2 = document.getElementById('room2').getContext('2d');
+  g2.imageSmoothingEnabled = false;
+  const fx = 460 / 620;   // горизонтальное сжатие 0.742
+  // пол и стены под новый размер: 460 ширина, 360 высота, пол ty=4..9 (высота 96..288)
+  for (let ty = 4; ty < 10; ty++) for (let tx = 0; tx < 460/32+1; tx++)
+    g2.drawImage(R.walls, 0, 576, 48, 64, tx * 32, ty * 32, 48, 64);
+  for (let tx = 0; tx < 460/32+1; tx++) g2.drawImage(R.walls, 480, 64, 32, 64, tx * 32, 0, 32, 64);
+  for (let ty = 4; ty < 10; ty++) {
+    g2.drawImage(R.walls, 192, 0, 32, 32, 0, ty * 32, 32, 32);
+    g2.drawImage(R.walls, 192, 0, 32, 32, 460 - 32, ty * 32, 32, 32);
+  }
+  // стена-полосы сверху (штукатурка выше пола)
+  g2.drawImage(R.walls, 480, 64, 32, 64, 0, 0, 32, 64);
+  g2.drawImage(R.walls, 480, 64, 32, 64, 428, 0, 32, 64);
+  const aoS2 = g2.createLinearGradient(0, 0, 20, 0);
+  aoS2.addColorStop(0, 'rgba(8,5,2,0.5)'); aoS2.addColorStop(1, 'rgba(8,5,2,0)');
+  g2.fillStyle = aoS2; g2.fillRect(0, 0, 20, 360);
+  g2.save(); g2.translate(460, 0); g2.scale(-1, 1); g2.fillStyle = aoS2; g2.fillRect(0, 0, 20, 360); g2.restore();
+  // мебель — собранная компактнее, ближе к центру
+  const M = (x, y) => [Math.round(x * fx), y];
+  let m = M(13, 50);    P(g2, 0, 288, 32, 72, m[0], m[1]-22);      // кровать (короче = сдвинута вверх)
+  m = M(46, 77);        P(g2, 224, 32, 32, 32, m[0], m[1]-20);     // тумбочка
+  m = M(6, 102);        P(g2, 32, 96, 32, 64, m[0], m[1]-20);      // шкаф
+  g2.drawImage(R.furnace, 24, 80, 48, 80, 274 * fx, 30, 48, 80);   // камин
+  g2.drawImage(R.bench, 48, 64, 48, 64, 270 * fx, 108, 48, 64);    // верстак
+  m = M(264, 150);      P(g2, 96, 64, 16, 24, m[0], m[1]-18);      // табурет верстака
+  m = M(74, 125);       P(g2, 0, 0, 64, 32, m[0], m[1]-20);        // стол
+  m = M(77, 154);       P(g2, 96, 64, 16, 24, m[0], m[1]-18);      // табуреты
+  m = M(118, 154);      P(g2, 96, 64, 16, 24, m[0], m[1]-18);
+  m = M(24, 157);       P(g2, 224, 32, 32, 32, m[0], m[1]-18);     // сундук
+  m = M(122, 150);      P(g2, 352, 352, 32, 32, m[0], m[1]-18); P(g2, 384, 352, 32, 32, m[0]+32, m[1]-18);
+  m = M(122, 182);      P(g2, 352, 352, 32, 32, m[0], m[1]-18); P(g2, 384, 352, 32, 32, m[0]+32, m[1]-18);
+  m = M(286, 56);       P(g2, 48, 352, 16, 32, m[0], m[1]-24);     // растение
+  m = M(19, 198);       P(g2, 48, 352, 16, 32, m[0], m[1]-18);     // растение
+  P(g2, 288, 224, 32, 48, 138, 306);                                // дверь (низ-центр)
+  light(g2, 460, 360);
+  // подписи
+  g2.fillStyle = 'rgba(20,8,4,0.85)';
+  g2.font = 'bold 10px system-ui'; g2.fillStyle = '#ffd87a'; g2.textAlign = 'center';
+  g2.fillText('вход', 154, 300); g2.textAlign = 'left';
+}
+</script>
+</body></html>

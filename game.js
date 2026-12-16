@@ -2274,14 +2274,14 @@
   }
   /* р1.23: интерьер хижины — можно ЗАЙТИ внутрь (референс «Чёрный Стартатель»):
      комната: кровать (сон до утра), ковёр, стол с лампой (будущий верстак), печь, окно */
-  const HOUSE = { W: 620, H: 460, px: 310, py: 330, raf: 0, last: 0 };
+  const HOUSE = { W: 460, H: 360, px: 230, py: 290, raf: 0, last: 0 };
   function enterHouse() {
     if (!state.campaign.hut) return;
     dom.houseOverlay.classList.remove('hidden');
     document.body.classList.add('in-house');   // р1.26: джойстик и действия поверх интерьера
     state.paused = true;
     HOUSE.stopped = false;
-    HOUSE.px = 300; HOUSE.py = 378;   // р1.42: на ковре, перед кроватью
+    HOUSE.px = 230; HOUSE.py = 292;   // р1.42: на ковре, перед кроватью (новая компактная сетка 460×360)
     houseLoop(performance.now());
   }
   function exitHouse() {
@@ -2303,9 +2303,9 @@
     if (dt > 0.05) dt = 0.05;
     // ходьба внутри комнаты джойстиком + коллизии с мебелью (р1.27: не ходим ПО интерьеру)
     const nx = HOUSE.px + input.joy.x * 120 * dt, ny = HOUSE.py + input.joy.y * 120 * dt;
-    const walls = [[10, 48, 48, 124], [266, 40, 326, 126], [258, 114, 326, 192], [70, 118, 142, 168], [18, 152, 62, 194], [4, 72, 82, 172]];
+    const walls = [[14, 128, 46, 200], [47, 155, 79, 187], [4, 190, 36, 254], [160, 220, 224, 252], [24, 300, 56, 332], [400, 120, 448, 200], [392, 210, 440, 274]];
     let px = Math.max(42, Math.min(HOUSE.W - 42, nx));
-    let py = Math.max(118, Math.min(HOUSE.H - 38, ny));
+    let py = Math.max(128, Math.min(HOUSE.H - 32, ny));
     for (const r of walls) {   // выталкивание из прямоугольника мебели
       if (px > r[0] - 16 && px < r[2] + 16 && py > r[1] - 14 && py < r[3] + 10) {
         const dl = px - (r[0] - 16), dr = (r[2] + 16) - px, dt2 = py - (r[1] - 14), db = (r[3] + 10) - py;
@@ -2346,10 +2346,10 @@
     /* ===== динамический слой: тёплые пятна ===== */
     g.globalCompositeOperation = 'lighter';
     const flick = 0.75 + Math.sin((state.t || 0) * 8) * 0.25;
-    const stoveGlow = g.createRadialGradient(298, 90, 8, 298, 110, 180);
+    const stoveGlow = g.createRadialGradient(424, 150, 8, 424, 170, 160);
     stoveGlow.addColorStop(0, 'rgba(255,140,70,' + (0.24 * flick) + ')'); stoveGlow.addColorStop(1, 'rgba(255,120,50,0)');
     g.fillStyle = stoveGlow; g.fillRect(0, 0, cv.width, cv.height);
-    const lamp = g.createRadialGradient(340, 200, 8, 340, 220, 250);
+    const lamp = g.createRadialGradient(230, 200, 8, 230, 220, 220);
     lamp.addColorStop(0, 'rgba(255,196,110,0.16)'); lamp.addColorStop(1, 'rgba(255,180,90,0)');
     g.fillStyle = lamp; g.fillRect(0, 0, cv.width, cv.height);
     g.globalCompositeOperation = 'source-over';
@@ -2367,7 +2367,7 @@
     /* пылинки */
     for (let i = 0; i < 8; i++) {
       const t = (state.t || 0);
-      const dx = 240 + (i * 41 % 180) + Math.sin(t * 0.35 + i) * 14, dy = 130 + ((t * 10 + i * 53) % 120);
+      const dx = 170 + (i * 41 % 140) + Math.sin(t * 0.35 + i) * 14, dy = 150 + ((t * 10 + i * 53) % 100);
       g.fillStyle = 'rgba(255,230,170,' + (0.10 + 0.10 * (i % 3)) + ')';
       g.beginPath(); g.arc(dx, dy, 1 + (i % 2), 0, 6.2832); g.fill();
     }
@@ -2375,7 +2375,7 @@
     let ni = 0;
     for (const n of state.npcs) {
       if (!n.hidden || !NPC_DATA[n.id]) continue;
-      const spot = n.houseSpot || { x: 250 + 84 * ni, y: 330 };
+      const spot = n.houseSpot || { x: 250 + 84 * ni, y: 290 };
       ART.drawHuman(g, spot.x, spot.y + 20, {
         phase: state.t * 0.7, face: Math.PI / 2,
         colors: NPC_DATA[n.id].colors, scale: 1.8
@@ -2399,46 +2399,44 @@
     } else row = HOUSE.row || 0;
     g.drawImage(PX.hero, fr * 64, row * 64, 64, 64, HOUSE.px - 32, HOUSE.py - 34, 64, 64);
     /* подсказки */
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(60, 398, 252, 26);
-    g.fillStyle = '#f0c05a'; g.font = 'bold 13px serif';
-    g.fillText('🛏 Кровать — тап = отдых, +всё ❤ · 🔨 Верстак — тап = крафт', 68, 416);
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(cv.width / 2 - 96, cv.height - 30, 192, 26);
-    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', cv.width / 2 - 82, cv.height - 12);
+    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(46, 322, 240, 24);
+    g.fillStyle = '#f0c05a'; g.font = 'bold 12px serif';
+    g.fillText('🛏 Кровать — тап = сон · 🔨 Верстак — тап = крафт', 54, 338);
+    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(cv.width / 2 - 88, cv.height - 26, 176, 22);
+    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', cv.width / 2 - 74, cv.height - 10);
   }
   /* статичный слой пиксельной комнаты (мокап v4) */
   function buildHouseRoomPx() {
-    const cv = document.createElement('canvas'); cv.width = 620; cv.height = 460;
+    const cv = document.createElement('canvas'); cv.width = 460; cv.height = 360;
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
-    /* пол: дощатый «ёлочкой» */
-    for (let ty = 3; ty < 15; ty++) for (let tx = 0; tx < 20; tx++)
+    /* пол: дощатый «ёлочкой» — от y=128 (чно, ниже стены) до низа */
+    for (let ty = 4; ty < 10; ty++) for (let tx = 0; tx < 15; tx++)
       g.drawImage(PX.walls, 0, 576, 48, 64, tx * 32, ty * 32, 48, 64);
-    /* стены: север (штукатурка) + бока (камень) */
-    for (let tx = 0; tx < 20; tx++) g.drawImage(PX.walls, 480, 64, 32, 64, tx * 32, 0, 32, 64);
-    for (let ty = 3; ty < 15; ty++) {
+    /* стена север (штукатурка) — чистая, без настенных хреновин (юзер: не окно, не трофей) */
+    for (let tx = 0; tx < 15; tx++) g.drawImage(PX.walls, 480, 64, 32, 64, tx * 32, 0, 32, 64);
+    const sg = g.createLinearGradient(0, 96, 0, 128);
+    sg.addColorStop(0, 'rgba(12,8,4,0.45)'); sg.addColorStop(1, 'rgba(12,8,4,0)');
+    g.fillStyle = sg; g.fillRect(0, 96, 460, 32);
+    /* боковые стены (камень) вдоль пола */
+    for (let ty = 4; ty < 10; ty++) {
       g.drawImage(PX.walls, 192, 0, 32, 32, 0, ty * 32, 32, 32);
-      g.drawImage(PX.walls, 192, 0, 32, 32, 620 - 32, ty * 32, 32, 32);
+      g.drawImage(PX.walls, 192, 0, 32, 32, 460 - 32, ty * 32, 32, 32);
     }
     const P = (sx, sy, sw, sh, dx, dy) => g.drawImage(PX.props, sx, sy, sw, sh, dx, dy, sw, sh);
-    /* на северной стене */
-    P(64, 192, 32, 32, 115, 19);        // окно
-    P(544, 0, 32, 32, 230, 19);         // трофей-волк
-    P(128, 96, 48, 32, 170, 21);        // доска с инструментом
-    /* мебель */
-    P(0, 288, 32, 72, 13, 50);          // кровать у стены
-    P(224, 32, 32, 32, 46, 77);         // тумбочка
-    P(32, 96, 32, 64, 6, 102);          // шкаф (левая стена)
-    P(0, 0, 64, 32, 74, 125);           // обеденный стол
-    P(96, 64, 16, 24, 77, 154); P(96, 64, 16, 24, 118, 154);   // табуреты
-    P(224, 32, 32, 32, 24, 157);        // сундук
-    P(352, 352, 32, 32, 122, 150); P(384, 352, 32, 32, 154, 150);
-    P(352, 352, 32, 32, 122, 182); P(384, 352, 32, 32, 154, 182);   // ковёр 2×2
-    g.drawImage(PX.furnace, 24, 80, 48, 80, 274, 42, 48, 80);       // камин с огнём (правый верх)
-    g.drawImage(PX.bench, 48, 64, 48, 64, 270, 122, 48, 64);        // верстак с инструментами
-    P(96, 64, 16, 24, 264, 150);        // табурет к верстаку
-    P(48, 352, 16, 32, 286, 56);        // растение
-    P(48, 352, 16, 32, 19, 198);        // растение
-    P(288, 224, 32, 48, 150, 396);      // дверь выхода (низ-центр)
+    /* мебель — плотная расстановка */
+    P(0, 288, 32, 72, 14, 128);         // кровать у стены (слева)
+    P(224, 32, 32, 32, 47, 155);        // тумбочка
+    P(32, 96, 32, 64, 4, 190);          // шкаф (левая стена)
+    P(0, 0, 64, 32, 160, 220);          // обеденный стол
+    P(96, 64, 16, 24, 162, 250); P(96, 64, 16, 24, 203, 250);   // табуреты
+    P(224, 32, 32, 32, 24, 300);        // сундук (лево-низ)
+    P(352, 352, 32, 32, 224, 260); P(384, 352, 32, 32, 256, 260);
+    P(352, 352, 32, 32, 224, 292); P(384, 352, 32, 32, 256, 292);   // ковёр 2×2
+    g.drawImage(PX.furnace, 24, 80, 48, 80, 400, 120, 48, 80);      // камин с огнём (правый верх)
+    g.drawImage(PX.bench, 48, 64, 48, 64, 392, 210, 48, 64);        // верстак (право)
+    P(48, 352, 16, 32, 230, 120);       // растение у северной стены
+    P(288, 224, 32, 48, 214, 312);      // дверь выхода (низ-центр)
     /* мягкие тени под мебелью */
     const soft = (cx, cy, rx, ry, a) => {
       const t = g.createRadialGradient(cx, cy, 2, cx, cy, rx);
@@ -2446,19 +2444,19 @@
       g.save(); g.translate(cx, cy); g.scale(1, ry / rx); g.translate(-cx, -cy);
       g.fillStyle = t; g.beginPath(); g.arc(cx, cy, rx, 0, 6.2832); g.fill(); g.restore();
     };
-    soft(32, 126, 46, 16, 0.5); soft(298, 126, 40, 14, 0.5); soft(294, 190, 40, 13, 0.45);
-    soft(106, 165, 60, 15, 0.4); soft(40, 193, 40, 13, 0.45);
+    soft(32, 200, 40, 13, 0.5); soft(424, 200, 40, 13, 0.5); soft(416, 274, 38, 12, 0.45);
+    soft(180, 270, 52, 13, 0.4); soft(40, 320, 36, 12, 0.45);
     /* AO по периметру + виньетка */
     const aoL = g.createLinearGradient(0, 0, 20, 0);
     aoL.addColorStop(0, 'rgba(8,5,2,0.5)'); aoL.addColorStop(1, 'rgba(8,5,2,0)');
-    g.fillStyle = aoL; g.fillRect(0, 0, 20, 460);
-    g.save(); g.translate(620, 0); g.scale(-1, 1); g.fillStyle = aoL; g.fillRect(0, 0, 20, 460); g.restore();
-    const aoB = g.createLinearGradient(0, 460, 0, 422);
+    g.fillStyle = aoL; g.fillRect(0, 0, 20, 360);
+    g.save(); g.translate(460, 0); g.scale(-1, 1); g.fillStyle = aoL; g.fillRect(0, 0, 20, 360); g.restore();
+    const aoB = g.createLinearGradient(0, 360, 0, 322);
     aoB.addColorStop(0, 'rgba(10,6,3,0.45)'); aoB.addColorStop(1, 'rgba(10,6,3,0)');
-    g.fillStyle = aoB; g.fillRect(0, 422, 620, 38);
-    const vg = g.createRadialGradient(310, 212, 190, 310, 230, 425);
+    g.fillStyle = aoB; g.fillRect(0, 322, 460, 38);
+    const vg = g.createRadialGradient(230, 180, 140, 230, 200, 330);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,4,2,0.6)');
-    g.fillStyle = vg; g.fillRect(0, 0, 620, 460);
+    g.fillStyle = vg; g.fillRect(0, 0, 460, 360);
     return cv;
   }
   /* прежний процедурный рендер — фолбэк, пока атласы не загрузились */
@@ -2663,18 +2661,18 @@
       scale: 1.9
     });
     /* ==================== ПОДСКАЗКИ ==================== */
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(60, 398, 252, 26);
-    g.fillStyle = '#f0c05a'; g.font = 'bold 13px serif';
-    g.fillText('🛏 Кровать — тап = отдых, +всё ❤ · 🔨 Верстак — тап = крафт', 68, 416);
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(W / 2 - 96, H - 30, 192, 26);
-    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', W / 2 - 82, H - 12);
+    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(46, 322, 240, 24);
+    g.fillStyle = '#f0c05a'; g.font = 'bold 12px serif';
+    g.fillText('🛏 Кровать — тап = сон · 🔨 Верстак — тап = крафт', 54, 338);
+    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(W / 2 - 88, H - 26, 176, 22);
+    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', W / 2 - 74, H - 10);
   }
   function houseTap(ev) {
     const cv = dom.houseCanvas; if (!cv) return;
     const rect = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { left: 0, top: 0 };
     const x = (ev.clientX || 0) - (rect.left || 0), y = (ev.clientY || 0) - (rect.top || 0);
     const W = cv.width || 620, H = cv.height || 460;
-    if (x > 4 && x < 60 && y > 40 && y < 132) {   // кровать — отдых до утра, здоровье восстановлено
+    if (x > 12 && x < 48 && y > 126 && y < 200) {   // кровать — отдых до утра, здоровье восстановлено
       /* р1.27: сон НЕ должен провоцировать ночную волну — время перепрыгиваем так,
          чтобы не пересечь порог заката (иначе updateWaves спавнит волну «во сне») */
       state.time = Math.max(state.time < DAY_LEN ? DAY_LEN + 0.5 : state.time, CYCLE - 0.4);
@@ -2683,7 +2681,7 @@
       state.zombies = []; state.wave = 0;   // проспал ночь — волна не состоялась
       toast('😴 Ты проспал до утра. Здоровье восстановлено', 3400);
       updateHUD();
-    } else if (x > 258 && x < 330 && y > 112 && y < 194) {   // верстак — крафт снаряжения (без стройки)
+    } else if (x > 390 && x < 442 && y > 208 && y < 276) {   // верстак — крафт снаряжения (без стройки)
       openHouseCraft();
     } else if (y > H - 70) {   // дверь/низ — выход
       exitHouse();
