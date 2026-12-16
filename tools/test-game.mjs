@@ -2761,11 +2761,11 @@ check('база (дом или машина) в центре карты', (() =>
   check('р1.23: тап по дому открывает интерьер', !el('houseOverlay').classList.has('hidden') && st.paused === true, 'paused=' + st.paused);
   const dayBeforeHouse = st.day;
   st.time = Z().DAY_LEN - 3; Z().player.hp = 40;   // вечер: сон не должен спровоцировать волну (р1.27)
-  el('houseCanvas').fire('click', { clientX: 30, clientY: 160 });   // кровать — сон
+  el('houseCanvas').fire('click', { clientX: 64, clientY: 176 });   // кровать — сон
   check('р1.23: сон переносит на утро (+день)', st.day === dayBeforeHouse + 1, st.day + ' vs ' + dayBeforeHouse);
   check('р1.24: отдых в кровати восстанавливает здоровье', Z().player.hp === Z().player.maxHp, 'hp=' + Z().player.hp);
   check('р1.27: сон в вечер НЕ спавнит волну', st.wave === 0 && st.zombies.length === 0, 'wave=' + st.wave + ' z=' + st.zombies.length);
-  el('houseCanvas').fire('click', { clientX: 420, clientY: 240 });   // верстак - крафт
+  el('houseCanvas').fire('click', { clientX: 376, clientY: 256 });   // верстак - крафт
   check('р1.26: тап по верстаку открывает крафт', !el('buildPanel').classList.has('hidden'), '');
   check('р1.32: верстак = крафт снаряжения: табы построек скрыты, вкладка gear', el('buildTabs').classList.has('hidden') && Z().state.cat === 'gear' && Z().state.houseCraft === true,
     'cat=' + Z().state.cat);
