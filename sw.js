@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v35';
+const CACHE = 'zs-v41';
 const ASSETS = [
   './',
   './index.html',
@@ -14,6 +14,12 @@ const ASSETS = [
   './icons/icon-maskable-512.png',
   './icons/gold.png',   // Э5: монета (иконка золота) в HUD/торговле
   './img/px/props.png', './img/px/walls.png', './img/px/furnace.png', './img/px/bench.png', './img/px/hero_walk.png',   // ГФ1: пиксельная хижина (Anokolisa/CraftPix free)
+  './img/px/world/floors.png', './img/px/world/water.png', './img/px/world/rocks.png', './img/px/world/veg.png',   // ГФ2: пиксельный мир
+  './img/px/world/tree02.png', './img/px/world/tree03.png', './img/px/world/burned1.png', './img/px/world/burned2.png',
+  './img/px/world/broken1.png', './img/px/world/broken2.png', './img/px/world/moss1.png', './img/px/world/moss2.png',
+  './img/px/car_red.png', './img/px/car_wreck_red.png', './img/px/hit_tree.png',   // ГФ7/ГФ8: машина, остов, дерево удара (TopDown Vehicles, CC BY 4.0 @MinZiin_)
+  './img/px/world/trees.png', './img/px/lazarus_walk.png', './img/px/lazarus_sit.png', './img/px/lazarus_down.png',   // ГФ8: деревья и Лазарев (CraftPix base, перекраска)
+  './img/px/lamp.png', './img/px/pack.png', './img/px/boots.png', './img/px/rug.png',   // ГФ8.10/.11: декор хижины (наши попиксельные спрайты)
   './sfx/engine.mp3',
   './sfx/rain.mp3',
   './sfx/crash.mp3',

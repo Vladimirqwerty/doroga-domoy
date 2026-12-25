@@ -1271,8 +1271,6 @@
     }
     g.fillStyle = '#c9c39a';                                   // обочина-кромка
     g.fillRect(0, y0 - 3, WORLD_PX, 3); g.fillRect(0, y0 + h, WORLD_PX, 3);
-    g.fillStyle = '#d8d29e';                                   // пунктирная разметка
-    for (let x = 0; x < WORLD_PX; x += 64) g.fillRect(x, CY * TILE - 2, 34, 4);
     // сбитая обочина у места удара — потёртости
     g.globalAlpha = .3; g.fillStyle = '#1c1e20';
     g.fillRect(CX * TILE - 200, y0 + h - 10, 340, 10); g.globalAlpha = 1;
@@ -1292,8 +1290,15 @@
         ? (rx, ry) => (Math.abs(rx - CX) < 15 && Math.abs(ry - CY) < 15 ? 'forest' : regionAt(rx, ry))
         : regionAt;
     ground.width = WORLD_PX; ground.height = WORLD_PX;
-    ART.paintGround(gctx, WORLD_PX, WORLD_PX, TILE, proReg, r, act1Sector ? { wild: true } : null);
-    if (!act1Sector) bakePrologueRoad(gctx, r);   // р1.13: трасса — часть мира кампании (в Акте 1 дорог нет)
+    /* ГФ2: запекание земли. Первый прогон — общим генератором r (сохраняет детерминизм спавна);
+       если атласы ещё грузятся, rebakeGround перепечет фон заново, когда они догрузятся. */
+    const bakeGround = () => {
+      ground.width = WORLD_PX; ground.height = WORLD_PX;
+      ART.paintGround(gctx, WORLD_PX, WORLD_PX, TILE, proReg, r, { wild: !!act1Sector, px: PX });
+      if (!act1Sector) bakePrologueRoad(gctx, r);   // р1.13: трасса — часть мира кампании (в Акте 1 дорог нет)
+    };
+    rebakeGround = bakeGround;
+    bakeGround();
 
     // мини-карта местности (1 пиксель = 1 клетка)
     miniTerrain.width = WORLD_W; miniTerrain.height = WORLD_H;
@@ -1962,7 +1967,18 @@
   }
   function drawNpcSprite(n, x, y) {
     const def = NPC_DATA[n.id] || NPC_DATA.lazar;
-    ART.drawHuman(ctx, x, y, { phase: state.t * (n.job ? 0.9 : 0.35), face: 1, colors: def.colors, scale: 1 });
+    /* ГФ8: пиксельный Лазарев (lazarus_walk), остальные NPC (Крош) — процедурный */
+    const pim = PX.lazWalk;
+    if (n.id === 'lazar' && pim && pim.ok) {
+      const fr = Math.floor(state.t * (n.job ? 1.1 : 0.4)) % 6;
+      const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;   // кроп тела — как у героя
+      ART.softShadow(ctx, x, y + 2, 13, 4, 0.28);
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(pim, fr * 64 + BX, BY, BW, BH, x - (BW * S) / 2, y - BH * S + 6, BW * S, BH * S);
+      ctx.restore();
+    } else {
+      ART.drawHuman(ctx, x, y, { phase: state.t * (n.job ? 0.9 : 0.35), face: 1, colors: def.colors, scale: 1 });
+    }
     if (n.hp < n.maxHp) {   // HP-полоска над головой при ранении
       const w = 34, y0 = y - 42;
       ctx.fillStyle = 'rgba(8,12,10,.75)'; ctx.fillRect(x - w / 2 - 1, y0 - 1, w + 2, 5);
@@ -2321,23 +2337,69 @@
       /* ==================== ГФ1: ПИКСЕЛЬНЫЕ АТЛАСЫ ХИЖИНЫ ==================== */
   /* Anokolisa Pixel Crawler Free (интерьер) + CraftPix free (герой). 1:1, без сглаживания. */
   const PX = {};
-  let pxLoaded = false;
+  let rebakeGround = null;   // ГФ2: перепечка фона мира после догрузки атласов (объекты не трогает)
+  let pxLoaded = false;        // хижина: свои 5 атласов
+  let pxWorldLoaded = false;   // мир: свои 13 атласов (независимо от хижины)
+  let pxCarLoaded = false;     // ГФ7: машина пролога + остов + дерево удара (независимо)
+  let pxPersLoaded = false;    // ГФ8: персонажи — Лазарев и позы (независимо)
+  let pxDecorLoaded = false;   // ГФ8.10: декор хижины — лампа/рюкзак/ботинок (независимо)
   (function loadPx() {
     if (typeof Image === 'undefined') return;   // headless-тесты: атласов нет — фолбэк-рендер
-    const names = ['props', 'walls', 'furnace', 'bench', 'hero'];
-    let left = names.length;
-    for (const n of names) {
-      PX[n] = new Image();
-      PX[n].onload = PX[n].onerror = () => { if (--left === 0) pxLoaded = true; };
-      PX[n].src = 'img/px/' + (n === 'hero' ? 'hero_walk' : n) + '.png';
+    /* ГФ1: хижина (img/px/), ГФ2: мир (img/px/world/), ГФ7: машина (img/px/car_*.png), ГФ8: персонажи.
+       Группы НЕЗАВИСИМЫ: каждая не зависит от остальных. */
+    const HOUSE = { props: 'img/px/props.png', walls: 'img/px/walls.png', furnace: 'img/px/furnace.png', bench: 'img/px/bench.png', hero: 'img/px/hero_walk.png' };
+    const WORLD = { floors: 'img/px/world/floors.png', water: 'img/px/world/water.png', rocks: 'img/px/world/rocks.png', veg: 'img/px/world/veg.png',
+      tree02: 'img/px/world/tree02.png', tree03: 'img/px/world/tree03.png',
+      burned1: 'img/px/world/burned1.png', burned2: 'img/px/world/burned2.png',
+      broken1: 'img/px/world/broken1.png', broken2: 'img/px/world/broken2.png',
+      moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png' };
+    const CAR = { carRed: 'img/px/car_red.png', carWreck: 'img/px/car_wreck_red.png', hitTree: 'img/px/hit_tree.png' };
+    /* ГФ8: персонажи (CraftPix base, перекраска под Лазарева) — не обязательны для обычной игры */
+    const PERS = { lazWalk: 'img/px/lazarus_walk.png', lazSit: 'img/px/lazarus_sit.png', lazDown: 'img/px/lazarus_down.png' };
+    /* ГФ8.10: декор хижины — попиксельные спрайты в стиле атласа (наши, без внешнего источника) */
+    const DECOR = { lamp: 'img/px/lamp.png', pack: 'img/px/pack.png', boots: 'img/px/boots.png', rug: 'img/px/rug.png' };
+    const queue = [];
+    for (const k in HOUSE) queue.push([k, HOUSE[k], 1]);
+    for (const k in WORLD) queue.push([k, WORLD[k], 2]);
+    for (const k in CAR) queue.push([k, CAR[k], 3]);
+    for (const k in PERS) queue.push([k, PERS[k], 4]);
+    for (const k in DECOR) queue.push([k, DECOR[k], 5]);
+    /* р1.хх: onerror — НЕ успех (broken-картинка валится в drawImage InvalidStateError). Ретрай до 3. */
+    const MAX_TRIES = 3;
+    let hi = 0, houseOk = 0, worldOk = 0, carOk = 0, persOk = 0, decorOk = 0;
+    function done() {
+      pxLoaded = houseOk === Object.keys(HOUSE).length;
+      pxWorldLoaded = worldOk === Object.keys(WORLD).length;
+      pxCarLoaded = carOk === Object.keys(CAR).length;
+      pxPersLoaded = persOk === Object.keys(PERS).length;
+      pxDecorLoaded = decorOk === Object.keys(DECOR).length;
+      if (pxWorldLoaded && rebakeGround) rebakeGround();
     }
+    function step() {
+      if (hi >= queue.length) { done(); return; }
+      const [key, path, group] = queue[hi];
+      const im = new Image();
+      im.onload = () => {
+        PX[key] = im; PX[key].ok = true;
+        if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else decorOk++;
+        hi++; step();
+      };
+      im.onerror = () => {
+        PX[key] = im;
+        const t = (im.tries = (im.tries || 0) + 1);
+        if (t < MAX_TRIES) { queue.push([key, path, group]); hi++; step(); }   // ретрай в конец очереди
+        else { if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else decorOk++; hi++; step(); }   // финал: фолбэк по группе
+      };
+      im.src = path;
+    }
+    step();
   })();
   function pxReady() { return pxLoaded; }
   let houseCache = null, houseCacheRebuilds = 0;
   function houseCacheInfo() { return { ready: !!houseCache, rebuilds: houseCacheRebuilds }; }
   function drawHouseRoom() {
     if (!pxReady()) return oldDrawHouseRoom();
-    if (!houseCache) { houseCache = buildHouseRoomPx(); houseCacheRebuilds++; }
+    if (!houseCache) { houseCache = buildHouseRoomPx(); houseCacheRebuilds++; if (!houseCache) { pxLoaded = false; return oldDrawHouseRoom(); } }
     const cv = dom.houseCanvas; if (!cv) return;
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
@@ -2364,22 +2426,24 @@
     const vg = g.createRadialGradient(cv.width / 2, cv.height * 0.46, cv.height * 0.4, cv.width / 2, cv.height / 2, cv.height * 0.92);
     vg.addColorStop(0, 'rgba(0,0,0,0)'); vg.addColorStop(1, 'rgba(6,4,2,0.6)');
     g.fillStyle = vg; g.fillRect(0, 0, cv.width, cv.height);
-    /* пылинки */
-    for (let i = 0; i < 8; i++) {
-      const t = (state.t || 0);
-      const dx = 170 + (i * 41 % 140) + Math.sin(t * 0.35 + i) * 14, dy = 150 + ((t * 10 + i * 53) % 100);
-      g.fillStyle = 'rgba(255,230,170,' + (0.10 + 0.10 * (i % 3)) + ')';
-      g.beginPath(); g.arc(dx, dy, 1 + (i % 2), 0, 6.2832); g.fill();
-    }
-    /* ===== NPC в хижине (Лазарев ночует) — пока прежний ===== */
+    /* пылинки убраны (ГФ8.6): юзер принимал их за снег в доме */
+    /* ===== NPC в хижине (Лазарев ночует) — ГФ8: пиксельный Лазарев, фолбэк процедурный ===== */
     let ni = 0;
     for (const n of state.npcs) {
       if (!n.hidden || !NPC_DATA[n.id]) continue;
       const spot = n.houseSpot || { x: 250 + 84 * ni, y: 290 };
-      ART.drawHuman(g, spot.x, spot.y + 20, {
-        phase: state.t * 0.7, face: Math.PI / 2,
-        colors: NPC_DATA[n.id].colors, scale: 1.8
-      });
+      const pim = PX.lazWalk;
+      if (n.id === 'lazar' && pim && pim.ok) {
+        g.save(); g.imageSmoothingEnabled = false;
+        const fr = Math.floor(state.t * 0.4) % 6;
+        g.drawImage(pim, fr * 64, 0, 64, 64, spot.x - 40, spot.y - 34, 80, 80);
+        g.restore();
+      } else {
+        ART.drawHuman(g, spot.x, spot.y + 20, {
+          phase: state.t * 0.7, face: Math.PI / 2,
+          colors: NPC_DATA[n.id].colors, scale: 1.8
+        });
+      }
       g.fillStyle = 'rgba(12,8,4,.7)'; g.fillRect(spot.x - 36, spot.y + 24, 72, 18);
       g.fillStyle = '#e8d9b8'; g.font = 'bold 11px system-ui'; g.textAlign = 'center';
       g.fillText('🧍 ' + NPC_DATA[n.id].name, spot.x, spot.y + 37);
@@ -2398,45 +2462,61 @@
       HOUSE.row = row;
     } else row = HOUSE.row || 0;
     g.drawImage(PX.hero, fr * 64, row * 64, 64, 64, HOUSE.px - 32, HOUSE.py - 34, 64, 64);
-    /* подсказки */
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(46, 322, 240, 24);
-    g.fillStyle = '#f0c05a'; g.font = 'bold 12px serif';
-    g.fillText('🛏 Кровать — тап = сон · 🔨 Верстак — тап = крафт', 54, 338);
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(cv.width / 2 - 88, cv.height - 26, 176, 22);
-    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', cv.width / 2 - 74, cv.height - 10);
+    /* подсказки вынесены в HTML (#houseOverlay .house-hint) — ГФ8.8: не рисуем поверх интерьера */
   }
   /* статичный слой пиксельной комнаты (мокап v4) */
   function buildHouseRoomPx() {
+    /* р1.хх: страховка — не строить кэш по незагруженным/сломанным атласам */
+    const ok = im => im && im.complete && im.naturalWidth > 0;
+    if (!ok(PX.walls) || !ok(PX.props) || !ok(PX.furnace) || !ok(PX.bench)) { pxLoaded = false; return null; }
     const cv = document.createElement('canvas'); cv.width = 460; cv.height = 360;
     const g = cv.getContext('2d');
     g.imageSmoothingEnabled = false;
     /* пол: дощатый «ёлочкой» — от y=128 до низа (мебель стоит НА полу, не в стенах) */
     for (let ty = 4; ty < 11; ty++) for (let tx = 0; tx < 15; tx++)
       g.drawImage(PX.walls, 0, 576, 48, 64, tx * 32, ty * 32, 48, 64);
-    /* стена север (штукатурка) — чистая, без настенных хреновин (юзер: не окно, не трофей) */
-    for (let tx = 0; tx < 15; tx++) g.drawImage(PX.walls, 480, 64, 32, 64, tx * 32, 0, 32, 64);
+    /* ГФ8.4: все три стены — ОДИНАКОВЫЙ БРУС (деревянные вертикальные доски из атласа), не кирпич.
+       Тайл (402,96,24,24): шов досок каждые 8px, 24 кратно 8 — укладка бесшовная. */
+    const BRUS = [402, 96, 24, 24];
+    for (let ty = 0; ty < 64; ty += 24) {                       // северная стена (y0..64)
+      const sh = Math.min(BRUS[3], 64 - ty);
+      for (let tx = 0; tx < 460; tx += BRUS[2])
+        g.drawImage(PX.walls, BRUS[0], BRUS[1], BRUS[2], sh, tx, ty, BRUS[2], sh);
+    }
+    for (const sx of [0, 460 - 32]) {                           // боковые стены (y128..360), добор до 32px
+      for (let ty = 128; ty < 360; ty += 24) {
+        const sh = Math.min(BRUS[3], 360 - ty);
+        g.drawImage(PX.walls, BRUS[0], BRUS[1], BRUS[2], sh, sx, ty, BRUS[2], sh);
+        g.drawImage(PX.walls, BRUS[0], BRUS[1], 8, sh, sx + BRUS[2], ty, 8, sh);
+      }
+    }
+    /* окна — В северной стене (юзер: окна не лежат на полу). ГФ8.5: окна ОДИНАКОВЫЕ. */
+    g.drawImage(PX.props, 64, 176, 28, 30, 104, 17, 28, 30);     // окно (север, слева)
+    g.drawImage(PX.props, 64, 176, 28, 30, 334, 17, 28, 30);     // окно (север, справа)
     const sg = g.createLinearGradient(0, 96, 0, 128);
     sg.addColorStop(0, 'rgba(12,8,4,0.45)'); sg.addColorStop(1, 'rgba(12,8,4,0)');
     g.fillStyle = sg; g.fillRect(0, 96, 460, 32);
-    /* боковые стены (камень) вдоль пола — до низа */
-    for (let ty = 4; ty < 11; ty++) {
-      g.drawImage(PX.walls, 192, 0, 32, 32, 0, ty * 32, 32, 32);
-      g.drawImage(PX.walls, 192, 0, 32, 32, 460 - 32, ty * 32, 32, 32);
-    }
     const P = (sx, sy, sw, sh, dx, dy) => g.drawImage(PX.props, sx, sy, sw, sh, dx, dy, sw, sh);
-    /* мебель — с отступами от стен и друг от друга (ничего не «в стене»)*/
-    P(0, 288, 32, 72, 48, 140);         // кровать (слева, отступ от сев. и левой стен)
-    P(224, 32, 32, 32, 92, 180);        // тумбочка рядом с кроватью
-    P(32, 96, 32, 64, 44, 230);         // шкаф (левая стена, ниже)
+    /* мебель — с отступами от стен и друг от друга (ничего не «в стене»).
+       ГФ8.3: кропы выверены по атласу (компоненты альфы) — рисуем ЦЕЛИК спрайт, без «половинок».
+       ГФ8.4: окна убраны с пола в стену, металлическая клетка (бывшая «тумбочка») удалена. */
+    P(0, 292, 32, 56, 48, 140);         // кровать (слева, отступ от сев. и левой стен)
     P(0, 0, 64, 32, 180, 240);          // обеденный стол (свободно от стен)
-    P(96, 64, 16, 24, 184, 276); P(96, 64, 16, 24, 224, 276);   // табуреты
-    P(224, 32, 32, 32, 44, 306);        // сундук (лево-низ)
-    P(352, 352, 32, 32, 240, 280); P(384, 352, 32, 32, 272, 280);
-    P(352, 352, 32, 32, 240, 312); P(384, 352, 32, 32, 272, 312);   // ковёр 2×2 (центр)
-    g.drawImage(PX.furnace, 24, 80, 48, 80, 320, 134, 48, 80);      // камин (не в стене)
-    g.drawImage(PX.bench, 48, 64, 48, 64, 352, 224, 48, 64);        // верстак (не в стене)
-    P(48, 352, 16, 32, 296, 120);       // растение (север, между кроватью и камином)
-    P(288, 224, 32, 48, 214, 312);      // дверь выхода (низ-центр)
+    P(96, 60, 16, 20, 184, 276); P(96, 60, 16, 20, 224, 276);   // стулья (целиком, со спинкой)
+    /* ГФ8.11: настоящий ковёр (попиксельный спрайт) — старые 4 кропа-плитки (трава из атласа) убраны */
+    if (ok(PX.rug)) g.drawImage(PX.rug, 252, 286, 64, 48);
+    g.drawImage(PX.furnace, 54, 71, 36, 57, 320, 136, 36, 57);      // печь (полный спрайт — раньше кроп резал 4 соседних)
+    g.drawImage(PX.bench, 48, 72, 48, 40, 352, 224, 48, 40);        // верстак целиком (старый кроп (48,64,48,64) захватывал верх следующего спрайта — «ряд инструментов» снизу)
+    P(81, 62, 14, 18, 404, 266);        // табурет у верстака (как в референсе)
+    P(48, 352, 16, 32, 296, 120);       // растение (север, между окнами и печью)
+    P(276, 210, 40, 46, 210, 310);      // дверь выхода (низ-центр, панель целиком)
+    /* ГФ8.9: самодельные fillRect-детали (рюкзак/ботинки/полка/лампа/шторы/труба/свеча) УДАЛЕНЫ —
+       выделялись из стиля и были нечитаемы. Вместо них — настоящая полка из атласа на стене. */
+    P(7, 99, 34, 30, 238, 18);          // полка с предметами (стена, между окнами)
+    /* ГФ8.10: референс-детали — попиксельные спрайты (lamp/pack/boots), стиль атласа */
+    if (ok(PX.lamp)) g.drawImage(PX.lamp, 367, 0, 20, 19);    // лампа над верстаком (шнур от потолка)
+    if (ok(PX.pack)) g.drawImage(PX.pack, 86, 204, 16, 13);   // рюкзак у кровати
+    if (ok(PX.boots)) { g.drawImage(PX.boots, 88, 224, 8, 9); g.drawImage(PX.boots, 97, 224, 8, 9); }  // пара ботинок
     /* мягкие тени под мебелью */
     const soft = (cx, cy, rx, ry, a) => {
       const t = g.createRadialGradient(cx, cy, 2, cx, cy, rx);
@@ -2660,17 +2740,15 @@
       colors: { skin: '#c99b72', jacket: '#4a6f8a', pants: '#3d4a44', hair: '#6a5a48' },
       scale: 1.9
     });
-    /* ==================== ПОДСКАЗКИ ==================== */
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(46, 322, 240, 24);
-    g.fillStyle = '#f0c05a'; g.font = 'bold 12px serif';
-    g.fillText('🛏 Кровать — тап = сон · 🔨 Верстак — тап = крафт', 54, 338);
-    g.fillStyle = 'rgba(12,8,4,.78)'; g.fillRect(W / 2 - 88, H - 26, 176, 22);
-    g.fillStyle = '#e8d9b8'; g.fillText('🚪 Выйти — тап по двери', W / 2 - 74, H - 10);
+    /* ==================== ПОДСКАЗКИ вынесены в HTML (#houseOverlay .house-hint) — ГФ8.8 ==================== */
   }
   function houseTap(ev) {
     const cv = dom.houseCanvas; if (!cv) return;
     const rect = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { left: 0, top: 0 };
-    const x = (ev.clientX || 0) - (rect.left || 0), y = (ev.clientY || 0) - (rect.top || 0);
+    /* ГФ8.6: канвас масштабируется CSS (width:100%) — координаты тапа переводим в пиксели канваса,
+       иначе тапы «плывут» (тап по верстаку попадал в зону выхода и персонаж выходил из дома). */
+    const kx = rect.width ? cv.width / rect.width : 1, ky = rect.height ? cv.height / rect.height : 1;
+    const x = ((ev.clientX || 0) - (rect.left || 0)) * kx, y = ((ev.clientY || 0) - (rect.top || 0)) * ky;
     const W = cv.width || 620, H = cv.height || 460;
     if (x > 46 && x < 82 && y > 138 && y < 214) {   // кровать — отдых до утра, здоровье восстановлено
       /* р1.27: сон НЕ должен провоцировать ночную волну — время перепрыгиваем так,
@@ -2953,10 +3031,13 @@
     const ride = pr.ride;
     if (pr.scene === 0 && ride) {
       /* --- поездка: машина с фарами несётся по трассе --- */
-      /* дерево удара: стоит у обочины перед местом аварии (в сцене 2 его рисует спрайт остова) */
+      /* дерево удара: ГФ8 — общий пиксельный спрайт (в сцене 2 его рисует остов), фолбэк процедурный */
       if (ride.sciSpawned || ride.hitSci) {
         /* р1.14: дерево — в кювете, у точки остановки машины (carPos в кювете; остов рисует своё дерево рядом) */
         const tx = CX * TILE - 12, tby = CY * TILE + TILE * 2.78, tty = CY * TILE + TILE * 1.72;
+        if (PX.hitTree && PX.hitTree.ok) {
+          ART.drawHitTree(ctx, tx, tby, PX.hitTree, TILE);
+        } else {
         ctx.fillStyle = '#5d4a33';
         ctx.beginPath();
         ctx.moveTo(tx - TILE * 0.07, tby);
@@ -2969,8 +3050,9 @@
         ART.ell(ctx, tx - TILE * 0.18, tty - TILE * 0.04, TILE * 0.19, TILE * 0.15, '#46653f');
         ART.ell(ctx, tx + TILE * 0.16, tty - TILE * 0.06, TILE * 0.17, TILE * 0.14, '#355030');
         ART.ell(ctx, tx - TILE * 0.02, tty - TILE * 0.30, TILE * 0.15, TILE * 0.12, '#46653f');
+        }
       }
-      ART.drawCarMoving(ctx, player.x, player.y, { angle: ride.angle, time: state.t });
+      ART.drawCarMoving(ctx, player.x, player.y, { angle: ride.angle, time: state.t, px: PX });
       // фары: два конуса света вперёд (вправо)
       ctx.globalAlpha = .22;
       ART.ell(ctx, player.x + 78, player.y - 2, 70, 26, '#ffe9a8');
@@ -2979,7 +3061,7 @@
       ctx.globalAlpha = 1;
       // учёный: выбегает / замер на дороге / отлетает / лежит
       if (ride.sci) {
-        ART.drawScientistRun(ctx, ride.sci.x, ride.sci.y, { time: state.t, down: ride.hitSci, still: ride.sci.still });
+        ART.drawScientistRun(ctx, ride.sci.x, ride.sci.y, { time: state.t, down: ride.hitSci, still: ride.sci.still, px: PX });
       }
       return;
     }
@@ -4764,6 +4846,35 @@
       if (w.x < x0 || w.x > x1 || w.y < y0 || w.y > y1) continue;
       pushDraw(w.y, 9, w, w.x, w.y);
     }
+    /* ГФ8: декоративная растительность — деревья/кусты без ресурсов и коллизий.
+       Детерминированно от seed по клетке (в state не хранится, сейвы не меняются).
+       Рисуются деревья из drawPile (kind 10), проходят тёмную траву и дороги. */
+    {
+      const isPro = prologueActive();
+      const ny = isPro ? CY + 2 : CY;
+      const c0 = Math.floor(x0 / TILE), c1 = Math.ceil(x1 / TILE), r0 = Math.floor(y0 / TILE), r1 = Math.ceil(y1 / TILE);
+      const blocked = new Set();
+      for (const p of state.piles) blocked.add(p.x + ',' + p.y);
+      for (const r of state.rocks) blocked.add(r.x + ',' + r.y);
+      for (const s of state.structs) blocked.add(s.x + ',' + s.y);
+      for (let cy = r0; cy <= r1; cy++) for (let cx = c0; cx <= c1; cx++) {
+        const key = cx + ',' + cy;
+        if (blocked.has(key) || state.occ.has(key)) continue;
+        /* ГФ8.1: плотность растёт ПЛАВНО от базы (иначе лес «резко появляется» за границей чистой зоны) */
+        const distC = Math.max(Math.abs(cx - CX), Math.abs(cy - ny));
+        const R0 = isPro ? 3 : 2, R1 = isPro ? 9 : 7;   // ноль у самой базы, полная плотность дальше
+        const k = Math.max(0, Math.min(1, (distC - R0) / (R1 - R0)));
+        if (k <= 0) continue;
+        if (Math.abs(cy - CY) <= 2) continue;                      // полоса трассы — чиста
+        if (Math.abs(cy - WORLD_H * 0.47) <= 1.4 || Math.abs(cx - WORLD_W * 0.53) <= 1.4) continue;   // глобальные дороги
+        const rr = mulberry32((state.seed ^ Math.imul(cx, 73856093) ^ Math.imul(cy, 19349663)) >>> 0);
+        const v = rr();
+        const dcy = (cy + 0.5) * TILE, dcx = (cx + 0.5) * TILE;
+        /* малые сиды — как у piles (seededRnd переполняется на больших): каждое дерево своё */
+        if (v < 0.085 * k) pushDraw(dcy, 10, { t: 'tree', seed: cx * 31 + cy * 17 + 991 }, dcx, dcy);
+        else if (v < (0.085 + 0.035) * k) pushDraw(dcy, 10, { t: 'bush', seed: cx * 47 + cy * 29 + 503 }, dcx, dcy);
+      }
+    }
     if (!(prologueActive() && state.campaign.prologue.scene === 0)) pushDraw(player.y, 5, null, player.x, player.y);   // в поездке игрок = машина (рисуется отдельно)
     drawActive.sort(byY);
   }
@@ -4775,7 +4886,8 @@
       powered: !!s.powered,
       night: night,
       fuel: state.inv.wood > 0,
-      aim: s.aim || 0
+      aim: s.aim || 0,
+      px: PX
     };
     if (s.type === 'battery') {
       const cap = (ITEMS.battery.cap || 150) * capMul();
@@ -4815,6 +4927,23 @@
       : cls === 'medic' ? '#d9e2e8'
       : '#4f8fd0';
     const weapon = player.swing > 0 ? 'sword' : (state.inv.ammo > 0 ? 'gun' : 'sword');
+    const heroIm = PX.hero && PX.hero.ok ? PX.hero : null;
+    if (heroIm) {
+      /* ГФ8: пиксельный герой (hero_walk.png, 6 кадров × 4 направления). Фолбэк — drawHuman ниже. */
+      const moving = !drawPlayer.last || Math.abs(player.x - drawPlayer.last.x) + Math.abs(player.y - drawPlayer.last.y) > 0.5;
+      drawPlayer.last = { x: player.x, y: player.y };
+      const fr = moving ? Math.floor(player.step * 1.5) % 6 : 0;
+      const cs = Math.cos(player.face), sn = Math.sin(player.face);
+      let row;
+      if (Math.abs(sn) >= Math.abs(cs)) row = sn > 0 ? 0 : 3;   // вперёд (вниз) / назад
+      else row = cs > 0 ? 2 : 1;                                // вправо / влево
+      const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;          // кроп тела в кадре 64×64
+      ART.softShadow(ctx, x, y + 2, 15, 5, 0.3);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(heroIm, fr * 64 + BX, row * 64 + BY, BW, BH, x - (BW * S) / 2, y - BH * S + 6, BW * S, BH * S);
+      ctx.restore();
+    } else {
     ART.drawHuman(ctx, x, y, {
       phase: player.step * 1.5,
       face: player.face,
@@ -4824,6 +4953,7 @@
       cap: cls === 'engineer',
       scale: 1
     });
+    }
     // замах мечом: шлейф по дуге + импакт-вспышка при попадании
     if (player.swing > 0) {
       const p = 1 - player.swing / 0.22;
@@ -4859,12 +4989,13 @@
             time: state.t,
             rnd: seededRnd(p.x * 31 + p.y * 17 + 5),
             hurt: 1 - p.hp / def.hp,
-            depleted: p.dead ? 1 : 0
+            depleted: p.dead ? 1 : 0,
+            px: PX
           });
           break;
         }
         case 1:
-          ART.drawRock(ctx, it.px, it.py, it.ref.r, { rnd: seededRnd(it.ref.x * 13 + it.ref.y * 29) });
+          ART.drawRock(ctx, it.px, it.py, it.ref.r, { rnd: seededRnd(it.ref.x * 13 + it.ref.y * 29), px: PX });
           break;
         case 2: drawStruct(it.ref, it.px, it.py, night); break;
         case 3: drawZombie(it.ref, it.px, it.py); break;
@@ -4872,11 +5003,16 @@
         case 6: drawNoteSprite(it.ref); break;
         case 7: {
           const p = it.ref;
-          ART.drawProp(ctx, it.px, it.py, p.kind, { time: state.t, glow: dist(player.x, player.y, p.x, p.y) < 95 });
+          ART.drawProp(ctx, it.px, it.py, p.kind, { time: state.t, glow: dist(player.x, player.y, p.x, p.y) < 95, px: PX });
           break;
         }
         case 8: if (!it.ref.hidden) drawNpcSprite(it.ref, it.px, it.py); break;   // р1.29: спрятанный в хижине NPC не рисуется
         case 9: drawWildSprite(it.ref, it.px, it.py); break;   // Э4: дикие
+        case 10: {   // ГФ8: декоративная растительность (без ресурсов, вид из drawPile)
+          const p = it.ref;
+          ART.drawPile(ctx, p.t, it.px, it.py, { time: state.t, rnd: seededRnd(p.seed), px: PX });
+          break;
+        }
       }
     }
   }
@@ -6397,6 +6533,7 @@
     useItem,   // р1.24: медикаменты
     updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки монет и золота
     pxReady, houseCacheInfo,   // ГФ1: пиксельная хижина
+    pxDbg: () => ({ pxLoaded, pxWorldLoaded, pxCarLoaded, pxPersLoaded, pxDecorLoaded, houseOkCount: Object.keys(PX).filter(n => PX[n] && PX[n].ok).length, brokenNames: Object.keys(PX).filter(n => !PX[n] || !PX[n].ok) }),   // ГФ2/ГФ8: отладка атласов
     repCamp, repAdd, repTier, repName, REP_TIERS, save, load,   // Э5: репутация лагеря и сейв v12
     deliverLeft, deliverRes, DELIVER_MAX,   // Э5: передача излишков
     campAllyTick,   // Э5: союзник лагеря на реп 100

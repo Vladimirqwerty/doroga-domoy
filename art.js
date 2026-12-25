@@ -125,7 +125,68 @@
   }
 
   /* ==================== ЗЕМЛЯ ==================== */
+  /* ГФ2: атлас валиден только если реально отрисуем (404 даёт onerror, но complete=true и broken-состояние) */
+  function pxOk(im) { return !!im && im.complete && im.naturalWidth > 0; }
+
+  /* ГФ2: пиксельная земля — тайловый газон (r10), город/дорога — серый тайл, разметка поверх.
+     Тропы/ручей дикой глуши остаются процедурными линиями (поверх тайлов). */
+  function paintGroundPx(ctx, W, H, TILE, regionAt, rnd, opts, px) {
+    ctx.imageSmoothingEnabled = false;
+    const S = 32, TS = 16;
+    const cells = Math.ceil(W / S), rows = Math.ceil(H / S);
+    /* газон: тёмная трава r11 (c1..c3) + редкие светлые блики r10 — вместо ярко-неоновой зелени */
+    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cells; tx++) {
+      const c = 1 + (tx * 3 + ty * 5) % 3;
+      const light = (tx * 7 + ty * 13) % 6 === 0;
+      ctx.drawImage(px.floors, c * TS, (light ? 10 : 11) * TS, TS, TS, tx * S, ty * S, S, S);
+    }
+    /* дикая глушь Акта 1: тропы и ручей поверх газона (без города/дороги) */
+    if (opts && opts.wild) {
+      ctx.strokeStyle = 'rgba(112,90,58,0.55)'; ctx.lineWidth = TILE * 0.9; ctx.lineCap = 'round';
+      for (let t = 0; t < 4; t++) {
+        const x0 = -40, y0 = rnd() * H, x1 = W + 40, y1 = rnd() * H;
+        const mx = W * (0.3 + rnd() * 0.4), my = rnd() * H;
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+      }
+      ctx.lineWidth = TILE * 0.5; ctx.strokeStyle = 'rgba(126,102,64,0.35)';
+      for (let t = 0; t < 3; t++) {
+        const x0 = rnd() * W, y0 = -40, x1 = rnd() * W, y1 = H + 40;
+        const mx = rnd() * W, my = H * (0.3 + rnd() * 0.4);
+        ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(mx, my, x1, y1); ctx.stroke();
+      }
+      ctx.lineCap = 'butt';
+      ctx.strokeStyle = 'rgba(88,110,96,0.5)'; ctx.lineWidth = TILE * 0.5;
+      const by = H * (0.3 + rnd() * 0.4);
+      ctx.beginPath(); ctx.moveTo(-20, by);
+      ctx.bezierCurveTo(W * 0.3, by - 90, W * 0.6, by + 90, W + 20, by - 40); ctx.stroke();
+      return;
+    }
+    /* город: серый тайл (брусчатка) по городским клеткам */
+    const gc = Math.ceil(W / TILE);
+    const isCity = (cx, cy) => regionAt(cx, cy) === 'city';
+    ctx.save();
+    ctx.beginPath();
+    for (let cy = 0; cy < gc; cy++) for (let cx = 0; cx < gc; cx++) if (isCity(cx, cy)) ctx.rect(cx * TILE, cy * TILE, TILE, TILE);
+    ctx.clip();
+    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cells; tx++)
+      ctx.drawImage(px.floors, 15 * TS, 15 * TS, TS, TS, tx * S, ty * S, S, S);
+    ctx.restore();
+    /* шоссе: серый тайл + жёлтая пунктирная разметка */
+    const roadW = TILE * 1.8, roadY = H * 0.47, roadX = W * 0.53;
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, roadY - roadW / 2, W, roadW);
+    ctx.rect(roadX - roadW / 2, 0, roadW, H);
+    ctx.clip();
+    for (let ty = 0; ty < rows; ty++) for (let tx = 0; tx < cells; tx++)
+      ctx.drawImage(px.floors, 16 * TS, 15 * TS, TS, TS, tx * S, ty * S, S, S);
+    ctx.restore();
+  }
   function paintGround(ctx, W, H, TILE, regionAt, rnd, opts) {
+    /* ГФ2 (2026-12-16): пиксельная земля — тайлы Floors вместо процедурных пятен.
+       Рисуется один раз в кэш-канвас мира. Без атласов — фолбэк на процедурный рендер. */
+    const px = opts && opts.px;
+    if (px && pxOk(px.floors)) { paintGroundPx(ctx, W, H, TILE, regionAt, rnd, opts, px); return; }
     ctx.fillStyle = '#3b5739';
     ctx.fillRect(0, 0, W, H);
     // плотность деталей держим постоянной при изменении размера мира
@@ -321,10 +382,7 @@
       for (let s = 0; s < 5; s++) { x += rnd() * 40 - 20; y += rnd() * 40 - 20; ctx.lineTo(x, y); }
       ctx.stroke();
     }
-    // разметка
-    ctx.strokeStyle = 'rgba(226,206,120,0.5)'; ctx.lineWidth = 3; ctx.setLineDash([26, 22]);
-    ctx.beginPath(); ctx.moveTo(0, roadY); ctx.lineTo(W, roadY);
-    ctx.moveTo(roadX, 0); ctx.lineTo(roadX, H); ctx.stroke(); ctx.setLineDash([]);
+    // разметка убрана (ГФ8): асфальт без пунктира
     ctx.restore();
 
     // --- жизнь города: лужи, сорняки, мусор, люки ---
@@ -468,8 +526,23 @@
         const cxw = x + TILE * 0.5, cyw = y + TILE * 0.5;
         const T = opt.time || 0;
         softShadow(ctx, x + TILE * 0.5, y + TILE * 0.98, TILE * 0.62, TILE * 0.22, 0.42);
-        // --- дерево удара (справа-сзади от смятого носа) ---
-        const trX = cxw + TILE * 0.66, trBaseY = cyw + TILE * 0.14, trTopY = cyw - TILE * 0.72;
+        /* ГФ7: остов из TopDown Vehicles — брошенный мшистый седан (100×100, морда вправо),
+           рисуем ДО дерева, чтобы ствол лёг поверх смятого носа. Фолбэк — процедурный ниже. */
+        const wImg = opt.px && opt.px.carWreck;
+        const pxWreck = pxOk(wImg);
+        if (pxWreck) {
+          ell(ctx, cxw + TILE * 0.05, cyw + TILE * 0.62, TILE * 0.78, TILE * 0.17, 'rgba(20,24,26,.5)');   // лужа масла
+          ell(ctx, cxw - TILE * 0.62, cyw + TILE * 0.48, TILE * 0.30, TILE * 0.10, 'rgba(60,70,74,.35)');
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(wImg, cxw - 50, cyw - 52, 100, 100);
+          ctx.restore();
+        }
+        // --- дерево удара (справа-сзади от смятого носа): ГФ8 — общий пиксельный спрайт, фолбэк процедурный ---
+        const trX = cxw + TILE * (pxWreck ? 1.12 : 0.66), trBaseY = cyw + TILE * 0.14, trTopY = cyw - TILE * 0.72;
+        if (pxOk(opt.px && opt.px.hitTree)) {
+          drawHitTree(ctx, trX, trBaseY, opt.px.hitTree, TILE);
+        } else {
         ctx.fillStyle = '#5d4a33';                                  // ствол
         ctx.beginPath();
         ctx.moveTo(trX - TILE * 0.07, trBaseY);
@@ -491,7 +564,9 @@
         ctx.stroke();
         ctx.fillStyle = '#46653f';
         ell(ctx, cxw + TILE * 0.06, cyw - TILE * 0.32, TILE * 0.08, TILE * 0.06, '#46653f');
-        // --- кузов: скруглённый, нос вмят в дерево ---
+        }
+        // --- кузов: скруглённый, нос вмят в дерево (процедурный фолбэк) ---
+        if (!pxWreck) {
         const bx = x - TILE * 0.14, by = y + TILE * 0.22, bw = TILE * 1.26, bh = TILE * 0.58;
         // лужи масла/лужа дождя под машиной
         ell(ctx, bx + bw * 0.6, by + bh + 7, 14, 4, 'rgba(20,24,26,.55)');
@@ -582,11 +657,12 @@
           const sx2 = bx + bw * 0.5 + Math.sin(i * 2.7) * bw * 0.3, sy2 = by + bh + 3 + Math.cos(i * 1.9) * 5;
           ctx.fillRect(sx2, sy2, 2, 2);
         }
+        }   // !pxWreck
         // пар из-под смятого капота — живой, тянется вверх (р1.38)
         for (let i = 0; i < 3; i++) {
           const ph = ((T * 0.4 + i * 0.33) % 1);
           const py2 = cyw - TILE * 0.34 - ph * TILE * 0.9;
-          const px2 = cxw + TILE * 0.1 + Math.sin(T * 1.4 + i * 2) * 2.5;
+          const px2 = cxw + TILE * (pxWreck ? 0.78 : 0.1) + Math.sin(T * 1.4 + i * 2) * 2.5;
           const pr2 = 3 + ph * 7;
           ell(ctx, px2, py2, pr2, pr2 * 0.7, 'rgba(190,195,198,' + (0.3 * (1 - ph)).toFixed(3) + ')');
         }
@@ -1207,6 +1283,43 @@ case 'hut': {
     }
     switch (type) {
       case 'tree': {
+        /* ГФ2/ГФ8: пиксельные деревья. ГФ8: вместо ЦЕЛЫХ листов (несколько деревьев в ряд = «копипаст»)
+           рисуем ОДНО дерево: ели/сухостои из trees.png (8 клеток 48×72) + одиночные moss/burned/broken.
+           Выбор по seed (rnd), вариативность: вид, отражение, масштаб, сдвиг кроны. Фолбэк — «живописная ель». */
+        const px = opt.px;
+        /* р1.хх: выбор только из валидных (не сломанных) спрайтов — на 404-атласе не падаем */
+        const sp = [];
+        if (pxOk(px && px.trees)) {
+          const nT = Math.max(1, Math.round(((px.trees.naturalWidth || px.trees.width) || 240) / 48));   // клеток в атласе
+          for (let i = 0; i < nT; i++) sp.push({ k: 0, i, sc: 1.35 + (i % 4) * 0.07 });   // дерево из атласа
+        }
+        const singles = [
+          [px && px.moss1, 0.95], [px && px.moss2, 1.15], [px && px.burned1, 0.9],
+          [px && px.burned2, 1.0], [px && px.broken1, 1.4], [px && px.broken2, 1.4]
+        ];
+        for (const s of singles) if (pxOk(s[0])) sp.push({ k: 1, im: s[0], sc: s[1] });
+        if (sp.length) {
+          const chosen = sp[Math.floor(rnd() * sp.length) % sp.length];
+          const sc = chosen.sc * (0.9 + rnd() * 0.4);
+          const flip = rnd() > 0.5, wob = (rnd() - 0.5) * 7;
+          const sw = opt.time ? windAt(x, y, opt.time) * 2.6 : 0;
+          softShadow(ctx, x + 8, y + 8, 24, 9, 0.36);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.translate(x + wob, y + 2);
+          ctx.rotate(sw * 0.012);
+          if (flip) ctx.scale(-1, 1);
+          if (hurt > 0.55) ctx.globalAlpha = 0.9;
+          if (chosen.k === 0) {
+            const w = 48 * sc, h = 72 * sc;
+            ctx.drawImage(px.trees, chosen.i * 48, 0, 48, 72, -w / 2, -h + 12, w, h);
+          } else {
+            const w = chosen.im.width * sc, h = chosen.im.height * sc;
+            ctx.drawImage(chosen.im, -w / 2, -h + 12, w, h);
+          }
+          ctx.restore();
+          break;
+        }
         /* ГРАФИКА (2026-12-15): рисованная «живописная» ель — многослойные рваные ярусы
            хвои с текстурой штрихами, холодный контровой свет, кора. Рисуется один раз
            в оффскрин-канвас (2 варианта: здоровая/истощённая), дальше drawImage — дёшево. */
@@ -1224,6 +1337,22 @@ case 'hut': {
         break;
       }
       case 'bush': {
+        /* ГФ2: пиксельный куст (Vegetation) + ягоды точками. Фолбэк — процедурный. */
+        const px = opt.px;
+        if (pxOk(px && px.veg)) {
+          const sw = opt.time ? windAt(x, y, opt.time) * 1.5 : 0;
+          softShadow(ctx, x + 4, y + 5, 14, 6, 0.3);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          const w = 48 * 1.25, h = 32 * 1.25;
+          ctx.drawImage(px.veg, 192, 160, 48, 32, x - w / 2 + sw * 0.5, y - h + 9, w, h);
+          ctx.restore();
+          const berry = hurt > 0.5 ? '#c96a6a' : '#c94f6a';
+          ell(ctx, x + 5 + sw * 0.5, y - 7, 2, 2, berry);
+          ell(ctx, x - 6 + sw * 0.5, y - 4, 2, 2, berry);
+          ell(ctx, x + 1 + sw * 0.5, y - 10, 1.8, 1.8, berry);
+          break;
+        }
         const sw = opt.time ? windAt(x, y, opt.time) * 1.5 : 0;
         softShadow(ctx, x + 4, y + 5, 14, 6, 0.3);
         // тёмная подушка-тень (объём снизу)
@@ -1278,6 +1407,17 @@ case 'hut': {
 
   function drawRock(ctx, x, y, r, o) {
     const opt = o || {};
+    /* ГФ2: пиксельный валун (Rocks, коричневые) вместо процедурного серого. Фолбэк — старый. */
+    const px = opt.px;
+    if (pxOk(px && px.rocks)) {
+      softShadow(ctx, x + 3, y + 5, r * 1.05, r * 0.45, 0.32);
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const w = 96 * 0.42, h = 48 * 0.42;
+      ctx.drawImage(px.rocks, 96, 16, 96, 48, x - w / 2, y - h * 0.62, w, h);
+      ctx.restore();
+      return;
+    }
     softShadow(ctx, x + 3, y + 5, r * 1.05, r * 0.45, 0.32);
     ctx.fillStyle = '#464b51';
     ctx.beginPath(); ctx.ellipse(x, y + 1, r, r * 0.82, 0, 0, 6.2832); ctx.fill();
@@ -2142,6 +2282,18 @@ case 'hut': {
     ctx.restore();
   }
 
+  /* ГФ8: пиксельное дерево удара — общий спрайт (пролог и остов), низ-центр = основание ствола */
+  function drawHitTree(ctx, bx, by, im, TILE) {
+    if (!pxOk(im)) return;
+    const s = (TILE * 1.5) / im.height;              // высота ≈ 1.5 клетки (дерево из кювета)
+    const w = Math.round(im.width * s), h = Math.round(im.height * s);
+    softShadow(ctx, bx + 8, by + 5, w * 0.42, 8, 0.3);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, bx - w / 2, by - h, w, h);
+    ctx.restore();
+  }
+
   /* ==================== ПРОЛОГ: пропсы (тапаемые объекты) ==================== */
   const PRO_EMOJI = { radio: '📻', phone: '📱', pass: '🪪', case: '🧰', glove: '📦', door: '🚪', lazarus: '🧍', lazCase: '🧳', lazSaved: '🧍' };
   function drawProp(ctx, x, y, kind, o) {
@@ -2151,9 +2303,17 @@ case 'hut': {
     if (o && o.glow) {
       ctx.globalAlpha = .5; ell(ctx, x, y - 4, 16, 16, 'rgba(126,224,129,.18)'); ctx.globalAlpha = 1;
     }
-    if (kind === 'lazarus') { drawLazarusSit(ctx, x, y, t); return; }
+    if (kind === 'lazarus') { drawLazarusSit(ctx, x, y, t, o.px); return; }
     if (kind === 'lazSaved') {
-      /* р1.8: спасённый Лазарев — полноценный человечек у машины (эмодзи был невидим) */
+      /* р1.8/ГФ8: спасённый Лазарев — пиксельный человечек у машины, фолбэк процедурный */
+      const im = o.px && o.px.lazWalk;
+      if (pxOk(im)) {
+        const fr = Math.floor(t * 0.4) % 6;
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(im, fr * 64 + 24, 20, 16, 26, x - 16, y - 46, 32, 52);   // кроп тела, как у героя
+        ctx.restore();
+        return;
+      }
       drawHuman(ctx, x, y, { phase: t * 0.4, face: -1,
         colors: { skin: '#c99b72', jacket: '#dfe6df', pants: '#4a5568', hair: '#8a8378' }, scale: 1.25 });
       return;
@@ -2162,11 +2322,18 @@ case 'hut': {
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
     ctx.fillText(PRO_EMOJI[kind] || '❓', x, y - 4 + bob);
   }
-  function drawLazarusSit(ctx, x, y, t) {
-    // сидящий человек после удара: лужа, тело в халате, голова, вытянутая нога, рука — не «кокон»
+  function drawLazarusSit(ctx, x, y, t, pxIn) {
+    // сидящий человек после удара: лужа, тело в халате, голова, вытянутая нога — не «кокон»
     const bob = Math.sin(t * 2.2) * 0.8;                     // едва заметное дыхание
     ell(ctx, x + 3, y + 12, 15, 6, '#5a1e18');               // лужа крови
     ell(ctx, x + 8, y + 13, 7, 3, '#7a2c22');                // потёк крови от ноги
+    /* ГФ8: пиксельный сидящий Лазарев (lazarus_sit.png), фолбэк — процедурная фигура ниже */
+    const sit = pxIn && pxIn.lazSit;
+    if (pxOk(sit)) {
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sit, 23, 25, 20, 26, x - 20, y - 44 + bob, 40, 52);   // кроп тела, ботинки у якоря
+      ctx.restore();
+    } else {
     // вытянутая нога (раненая) — от таза в сторону
     ctx.fillStyle = '#4a5568';                               // штанина
     ctx.beginPath(); ctx.ellipse(x + 11, y + 7 + bob, 12, 3.6, -0.25, 0, 7); ctx.fill();
@@ -2190,6 +2357,7 @@ case 'hut': {
     ell(ctx, x - 4, y - 18 + bob, 5.2, 5.2, '#c99b72');
     ell(ctx, x - 6, y - 20 + bob, 3.4, 2.4, '#6d6158');      // волосы
     ell(ctx, x - 5.5, y - 17.5 + bob, 0.9, 0.9, '#3a3128');  // глаз
+    }
     // стон-индикатор
     const g = .5 + .5 * Math.sin(t * 3);
     ctx.globalAlpha = .25 + .25 * g; ell(ctx, x - 4, y - 32 + bob, 4, 4, '#e4635a'); ctx.globalAlpha = 1;
@@ -2199,6 +2367,20 @@ case 'hut': {
   function drawCarMoving(ctx, x, y, o) {
     const t = (o && o.time) || 0;
     const a = (o && o.angle) || 0;   // угол заноса (рад, по часовой)
+    const px = o && o.px;
+    const sheet = px && px.carRed;
+    /* ГФ7: седан из TopDown Vehicles (CC BY 4.0 @MinZiin_) — 12 кадров EAST (4×3 по 100×100),
+       кадр 83×40 ≈ 2.3×1.1 клетки; соседние кадры цикла, при провале — процедурный фолбэк ниже. */
+    if (pxOk(sheet)) {
+      const fr = Math.floor(t * 12) % 12;
+      ctx.save();
+      ctx.translate(x, y); ctx.rotate(a);
+      ctx.translate(0, Math.sin(t * 13) * 0.8);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sheet, (fr % 4) * 100, Math.floor(fr / 4) * 100, 100, 100, -50, -52, 100, 100);
+      ctx.restore();
+      return;
+    }
     ctx.save();
     ctx.translate(x, y); ctx.rotate(a);
     const rock = Math.sin(t * 13) * 1.1;   // тряска дороги
@@ -2269,6 +2451,27 @@ case 'hut': {
   function drawScientistRun(ctx, x, y, o) {
     const t = (o && o.time) || 0;
     const down = o && o.down;   // сбит — падает/лежит
+    const pxc = o && o.px;
+    /* ГФ8: пиксельный Лазарев (бежит / замер / лежит), фолбэк — процедурный */
+    if (pxc && (pxOk(pxc.lazWalk) || pxOk(pxc.lazDown))) {
+      /* ГФ8.2: тот же кроп тела в масштабе героя (S=2) — одна модель Лазарева везде */
+      if (down && pxOk(pxc.lazDown)) {
+        ell(ctx, x, y + 10, 12, 4, 'rgba(0,0,0,.3)');
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(pxc.lazDown, 21, 24, 26, 16, x - 26, y - 12, 52, 32);
+        ctx.restore();
+        return;
+      }
+      if (pxOk(pxc.lazWalk)) {
+        const still = !!(o && o.still);
+        const fr = still ? 0 : (Math.floor(t * 14) % 6);
+        ell(ctx, x, y + 2, 10, 4, 'rgba(0,0,0,.3)');
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(pxc.lazWalk, fr * 64 + 24, 20, 16, 26, x - 16, y - 46, 32, 52);
+        ctx.restore();
+        return;
+      }
+    }
     if (down) {
       // лежит на земле после удара
       ell(ctx, x, y + 8, 12, 4, 'rgba(0,0,0,.3)');
@@ -2359,7 +2562,7 @@ case 'hut': {
   window.ART = {
     shade, mix, roundRect, ell, rect, softShadow, box, woodPlanks, metalPlate,
     paintGround, drawStruct, drawHuman, drawHumanTop, drawZombie, drawPet, drawIcon, drawMotes, grade,
-    drawPile, drawRock, drawBike, drawNote, drawCampfire, drawProp, drawCarMoving, drawScientistRun,
+    drawPile, drawRock, drawBike, drawNote, drawCampfire, drawProp, drawCarMoving, drawScientistRun, drawHitTree,
     windAt, drawCloudShadows, drawBirds, drawLeaf, drawDust, drawWeather
   };
 })();

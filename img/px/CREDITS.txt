@@ -1,0 +1,34 @@
+Атрибуция пиксельных ассетов «Дороги домой» (doroga-domoy/img/px/)
+
+1) car_red.png, car_wreck_red.png — ГФ7: машина пролога («седан Вектора») и её остов.
+   Источник: TopDown Vehicles v1.17 (папки SEDAN TOPDOWN / MOVE / EAST), автор @MinZiin_ — https://minzinn.itch.io/
+   Лицензия: Creative Commons Attribution 4.0 (CC BY 4.0) — использование и правки разрешены с указанием автора.
+   car_red.png — без изменений (лист EAST 400×300, 12 кадров 100×100).
+   car_wreck_red.png — производная работа: кадр 000 седана Red (100×100) изменён — кузов покрыт вмятинами,
+   гарью и ржавчиной, капот смят, стёкла разбиты, передний бампер сорван, переднее колесо спущено;
+   листва/мох из варианта Abandoned не используются. Автор изменений — «Дорога домой».
+
+2) props.png, walls.png, furnace.png, bench.png, hero_walk.png — хижина и герой.
+   Anokolisa — Pixel Crawler Free Pack (https://anokolisa.itch.io/), CraftPix free — base male character
+   (https://craftpix.net/).
+
+3) world/*.png — мировые атласы (земля, деревья, кусты, камни).
+   Anokolisa — Pixel Crawler Free Pack, CraftPix free.
+   trees.png — ГФ8: одиночные деревья (ели и сухостои), вырезаны из листов tree02/tree03
+   (CraftPix free) скриптом; производная работа «Дорога домой».
+
+4) hit_tree.png — ГФ8: пиксельное дерево удара пролога (нарисовано в стиле пиксельных атласов).
+
+5) hero_walk.png, lazarus_walk.png, lazarus_sit.png, lazarus_down.png — ГФ8: герой и Лазарев.
+   Base: CraftPix free «base male character» (Unarmed_Walk/Death). hero_walk и lazarus_walk —
+   производные работы: палитра и детали изменены (герой — тёмные волосы, коричневая куртка,
+   рюкзак, синие штаны; Лазарев — седые волосы, борода, очки, белый халат).
+   lazarus_sit / lazarus_down — производные от lazarus_walk (пиксельная хирургия кадра:
+   сидя — корпус опущен, ноги сложены; лёжа — транспонированный кадр).
+   Автор правок — «Дорога домой».
+
+6) lamp.png, pack.png, boots.png, rug.png — ГФ8.10/.11: декор хижины (лампа, рюкзак, ботинок, ковёр).
+   Нарисованы попиксельно в стиле атласов (контур + 2-3 оттенка), без внешнего источника.
+   Автор — «Дорога домой».
+
+Иконки предметов и звуки — см. sfx/LICENSE.txt и раздел «Графика» в README сайта.

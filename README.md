@@ -20,3 +20,9 @@
 использование, правки разрешены) и [CraftPix free — base male character](https://craftpix.net/) (free-лицензия).
 Иконки предметов: [jehal — 24 Survival Pixel Art Icons](https://jehal.itch.io/24-survival-pixel-art-icons)
 (CC BY 3.0, автор Jesper Brun Halfter) и [Domin Dev — Free Pixel Survival Items Pack](https://domin-dev.itch.io/free-pixel-survival-items-pack).
+Машина пролога и её остов: [TopDown Vehicles v1.17](https://minzinn.itch.io/), автор @MinZiin_ —
+Creative Commons Attribution 4.0 (CC BY 4.0); остов — изменённый кадр седана (вмятины, разбитые стёкла,
+сорванный бампер), автор изменений — «Дорога домой».
+Лазарев (hero/lazarus-листы, позы), декор хижины (лампа, рюкзак, ботинок, ковёр, дерево удара,
+полки деревьев) — производные/самостоятельные пиксельные работы «Дорога домой» на базе указанных
+паков; подробная атрибуция — `img/px/CREDITS.txt`.
