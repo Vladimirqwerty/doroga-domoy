@@ -2251,8 +2251,12 @@
   function mapTap(ev) {
     const cv = dom.mapCanvas; if (!cv) return;
     const rect = cv.getBoundingClientRect ? cv.getBoundingClientRect() : { left: 0, top: 0 };
-    const x = (ev.clientX || 0) - (rect.left || 0), y = (ev.clientY || 0) - (rect.top || 0);
-    if (Math.hypot(x - mapMarker.x, y - mapMarker.y) < 26) {
+    /* ГФ8.13: канвас карты масштабируется CSS (width:100%) — координаты тапа переводим в пиксели
+       канваса, иначе на телефоне тап по метке «хижина» не попадал в радиус (класс бага из хижины). */
+    const kx = rect.width ? cv.width / rect.width : 1, ky = rect.height ? cv.height / rect.height : 1;
+    const x = ((ev.clientX || 0) - (rect.left || 0)) * kx, y = ((ev.clientY || 0) - (rect.top || 0)) * ky;
+    const R = rect.width ? Math.max(26, 30 * cv.width / rect.width) : 26;   // ~30 CSS px под палец
+    if (Math.hypot(x - mapMarker.x, y - mapMarker.y) < R) {
       closeHutMap();
       enterAct1();
     }
