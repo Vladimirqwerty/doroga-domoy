@@ -116,6 +116,12 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
   color:#f0c05a; font-size:13.5px; font-weight:700; padding:7px 16px; letter-spacing:.3px; pointer-events:none;
   box-shadow:0 8px 22px rgba(0,0,0,.5), inset 0 1px 0 rgba(255,235,190,.08); max-width:92vw; text-align:center; }
 #proObj.hidden{ display:none !important; }
+/* ГФ8.12: на узких экранах верх занят HUD (чипы Навыки/Инвентарь) — плашки цели и подсказки
+   уезжают вниз по центру (над джойстиком и тостами), ничего не перекрывают */
+@media (max-width: 700px){
+  #proObj{ top:auto; bottom:calc(var(--safe-b) + 236px); }
+  #proTip{ top:auto; bottom:calc(var(--safe-b) + 288px); }
+}
 /* р1.20: карта местности (переход в Акт 1) — тёмное дерево, металл-углы, янтарь (референс «Чёрный Стартатель») */
 #mapOverlay{ background:rgba(5,7,5,.88); z-index:26; }
 #mapOverlay .map-frame{
