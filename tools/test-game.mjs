@@ -1844,7 +1844,8 @@ check('база (дом или машина) в центре карты', (() =>
 {
   goSandbox();
   const imgs = ['world/trees.png', 'hit_tree.png', 'lazarus_walk.png', 'lazarus_sit.png', 'lazarus_down.png', 'lamp.png', 'pack.png', 'boots.png', 'rug.png',
-    'krosh.png', 'zombie_walker.png', 'zombie_runner.png', 'zombie_brute.png', 'zombie_spitter.png', 'zombie_tank.png', 'zombie_raider.png'];
+    'krosh.png', 'zombie_walker.png', 'zombie_runner.png', 'zombie_brute.png', 'zombie_spitter.png', 'zombie_tank.png', 'zombie_raider.png',
+    'loot_axe.png', 'loot_club.png', 'loot_machete.png', 'loot_medkit.png', 'loot_pistol.png', 'loot_rifle.png', 'loot_vest.png', 'loot_trinket.png'];
   check('ГФ8: новые атласы лежат в img/px', imgs.every(n => fs.existsSync(path.join(ROOT, 'img/px/' + n))),
     imgs.filter(n => !fs.existsSync(path.join(ROOT, 'img/px/' + n))).join(','));
   /* trees.png: 5 клеток по 48×72 */
@@ -1852,8 +1853,8 @@ check('база (дом или машина) в центре карты', (() =>
   const tw = tb.readUInt32BE(16), th = tb.readUInt32BE(20);
   check('ГФ8: trees.png = 5 клеток 48×72 (пни-снаги убраны)', tw === 5 * 48 && th === 72, tw + 'x' + th);
   const sw8 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  check('ГФ8: новые атласы в precache sw.js и CACHE=v44',
-    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v44'") >= 0, '');
+  check('ГФ8: новые атласы в precache sw.js и CACHE=v45',
+    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v45'") >= 0, '');
   const art8 = fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8');
   check('ГФ8: art.js — одиночные деревья, дерево удара, пиксельный Лазарев',
     art8.indexOf('px.trees') >= 0 && art8.indexOf('drawHitTree') >= 0 &&
@@ -3786,7 +3787,7 @@ check('база (дом или машина) в центре карты', (() =>
 /* 26. ГРАФИКА Ф8 (smoke): прогон РЕАЛЬНЫХ пиксельных веток — только при PX_SMOKE=1 (Image = FakeImage с PNG с диска) */
 if (process.env.PX_SMOKE) {
   const d0 = Z().pxDbg();
-  check('PX-SMOKE: все 6 групп атласов загружены', d0.pxLoaded && d0.pxWorldLoaded && d0.pxCarLoaded && d0.pxPersLoaded && d0.pxDecorLoaded && d0.pxNpcLoaded, JSON.stringify(d0));
+  check('PX-SMOKE: все 7 групп атласов загружены', d0.pxLoaded && d0.pxWorldLoaded && d0.pxCarLoaded && d0.pxPersLoaded && d0.pxDecorLoaded && d0.pxNpcLoaded && d0.pxLootLoaded, JSON.stringify(d0));
   /* пролог: сцена 0 (машина+учёный+дерево удара) → сцена 2 (сидящий Лазарев, остов) */
   goPrologue();
   step(20);

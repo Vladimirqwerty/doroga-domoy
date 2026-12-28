@@ -2352,6 +2352,7 @@
   let pxPersLoaded = false;    // ГФ8: персонажи — Лазарев и позы (независимо)
   let pxDecorLoaded = false;   // ГФ8.10: декор хижины — лампа/рюкзак/ботинок (независимо)
   let pxNpcLoaded = false;     // ГФ8.14: Крош + заражённые/рейдеры — пиксельные листы (независимо)
+  let pxLootLoaded = false;    // ГФ8.17: спрайты лута на земле (независимо)
   (function loadPx() {
     if (typeof Image === 'undefined') return;   // headless-тесты: атласов нет — фолбэк-рендер
     /* ГФ1: хижина (img/px/), ГФ2: мир (img/px/world/), ГФ7: машина (img/px/car_*.png), ГФ8: персонажи.
@@ -2364,6 +2365,12 @@
       moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png',
       crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png',
       rock1: 'img/px/world/rock1.png', rock2: 'img/px/world/rock2.png', rock3: 'img/px/world/rock3.png' };
+    /* ГФ8.17: спрайты лута на земле (craftpix даунскейл + свои) */
+    const LOOTSPR = {
+      lootAxe: 'img/px/loot_axe.png', lootClub: 'img/px/loot_club.png', lootMachete: 'img/px/loot_machete.png',
+      lootMedkit: 'img/px/loot_medkit.png', lootPistol: 'img/px/loot_pistol.png', lootRifle: 'img/px/loot_rifle.png',
+      lootVest: 'img/px/loot_vest.png', lootTrinket: 'img/px/loot_trinket.png'
+    };
     const CAR = { carRed: 'img/px/car_red.png', carWreck: 'img/px/car_wreck_red.png', hitTree: 'img/px/hit_tree.png' };
     /* ГФ8: персонажи (CraftPix base, перекраска под Лазарева) — не обязательны для обычной игры */
     const PERS = { lazWalk: 'img/px/lazarus_walk.png', lazSit: 'img/px/lazarus_sit.png', lazDown: 'img/px/lazarus_down.png' };
@@ -2382,9 +2389,10 @@
     for (const k in PERS) queue.push([k, PERS[k], 4]);
     for (const k in DECOR) queue.push([k, DECOR[k], 5]);
     for (const k in NPCS) queue.push([k, NPCS[k], 6]);
+    for (const k in LOOTSPR) queue.push([k, LOOTSPR[k], 7]);
     /* р1.хх: onerror — НЕ успех (broken-картинка валится в drawImage InvalidStateError). Ретрай до 3. */
     const MAX_TRIES = 3;
-    let hi = 0, houseOk = 0, worldOk = 0, carOk = 0, persOk = 0, decorOk = 0, npcOk = 0;
+    let hi = 0, houseOk = 0, worldOk = 0, carOk = 0, persOk = 0, decorOk = 0, npcOk = 0, lootOk = 0;
     function done() {
       pxLoaded = houseOk === Object.keys(HOUSE).length;
       pxWorldLoaded = worldOk === Object.keys(WORLD).length;
@@ -2392,6 +2400,7 @@
       pxPersLoaded = persOk === Object.keys(PERS).length;
       pxDecorLoaded = decorOk === Object.keys(DECOR).length;
       pxNpcLoaded = npcOk === Object.keys(NPCS).length;
+      pxLootLoaded = lootOk === Object.keys(LOOTSPR).length;
       if (pxWorldLoaded && rebakeGround) rebakeGround();
     }
     function step() {
@@ -2400,14 +2409,14 @@
       const im = new Image();
       im.onload = () => {
         PX[key] = im; PX[key].ok = true;
-        if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else if (group === 5) decorOk++; else npcOk++;
+        if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else if (group === 5) decorOk++; else if (group === 6) npcOk++; else lootOk++;
         hi++; step();
       };
       im.onerror = () => {
         PX[key] = im;
         const t = (im.tries = (im.tries || 0) + 1);
         if (t < MAX_TRIES) { queue.push([key, path, group]); hi++; step(); }
-        else { if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else if (group === 5) decorOk++; else npcOk++; hi++; step(); }
+        else { if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else if (group === 5) decorOk++; else if (group === 6) npcOk++; else lootOk++; hi++; step(); }
       };
       im.src = path;
     }
@@ -5181,6 +5190,21 @@
   }
 
   /* искры лута на земле — экранные координаты, поверх ночной темноты (как подсказки записок) */
+  /* ГФ8.17: спрайт лута по имени предмета (покрывает любой генератор лута) */
+  const LOOT_SPR_RULES = [
+    ['топор', 'lootAxe'], ['дубина', 'lootClub'], ['мачете', 'lootMachete'],
+    ['пистолет', 'lootPistol'], ['обрез', 'lootPistol'], ['карабин', 'lootRifle'], ['винтовка', 'lootRifle'],
+    ['бронежилет', 'lootVest'], ['кираса', 'lootVest'],
+    ['компас', 'lootTrinket'], ['жетон', 'lootTrinket'], ['линза', 'lootTrinket'],
+    ['аптеч', 'lootMedkit'], ['бинт', 'lootMedkit'], ['рюкзак', 'pack']
+  ];
+  function lootSprite(def) {
+    const nm = ((def.name || '') + ' ' + (def.base || '')).toLowerCase();
+    for (const [sub, key] of LOOT_SPR_RULES) {
+      if (nm.indexOf(sub) >= 0) { const im = PX[key]; if (im && im.ok) return im; }
+    }
+    return null;
+  }
   function drawLoot() {
     for (const l of state.loot) {
       const lx = l.x - cam.x, ly = l.y - cam.y;
@@ -5195,10 +5219,17 @@
       ctx.globalAlpha = 0.25;
       ctx.fillRect(lx - 1.5, ly - 28, 3, 24);
       ctx.globalAlpha = 1;
+      /* ГФ8.17: пиксельный спрайт предмета с покачиванием */
+      const bob = Math.sin(state.t * 2.4) * 2;
+      const spr = lootSprite(l.def);
+      if (spr) {
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(spr, lx - 11, ly - 24 + bob, 22, 22);
+        ctx.restore();
+      }
       // плашка с именем и подсказкой — когда игрок в радиусе подбора
       const pr = pickupRadius();
       if (dist(lx, ly, player.x - cam.x, player.y - cam.y) < pr) {
-        const bob = Math.sin(state.t * 2.4) * 2;
         ctx.textAlign = 'center';
         ctx.font = 'bold 11px system-ui';
         ctx.fillStyle = l.def.col;
@@ -6554,7 +6585,7 @@
     useItem,   // р1.24: медикаменты
     updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки монет и золота
     pxReady, houseCacheInfo,   // ГФ1: пиксельная хижина
-    pxDbg: () => ({ pxLoaded, pxWorldLoaded, pxCarLoaded, pxPersLoaded, pxDecorLoaded, pxNpcLoaded, houseOkCount: Object.keys(PX).filter(n => PX[n] && PX[n].ok).length, brokenNames: Object.keys(PX).filter(n => !PX[n] || !PX[n].ok) }),   // ГФ2/ГФ8: отладка атласов
+    pxDbg: () => ({ pxLoaded, pxWorldLoaded, pxCarLoaded, pxPersLoaded, pxDecorLoaded, pxNpcLoaded, pxLootLoaded, houseOkCount: Object.keys(PX).filter(n => PX[n] && PX[n].ok).length, brokenNames: Object.keys(PX).filter(n => !PX[n] || !PX[n].ok) }),   // ГФ2/ГФ8: отладка атласов
     repCamp, repAdd, repTier, repName, REP_TIERS, save, load,   // Э5: репутация лагеря и сейв v12
     deliverLeft, deliverRes, DELIVER_MAX,   // Э5: передача излишков
     campAllyTick,   // Э5: союзник лагеря на реп 100
