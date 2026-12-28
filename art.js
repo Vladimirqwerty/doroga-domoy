@@ -669,7 +669,8 @@
         break;
       }
 case 'hut': {
-        /* ГФ9: пиксельная хижина — log-cabin (pixor-library-village, clean, кадр 1 — фронтон с дверью).
+        /* ГФ9: пиксельная хижина — log-cabin (pixor-library-village, clean, кадр 0 — длинная стена с окнами,
+           фасад к игроку, труба слева). ГФ9.1: был кадр 1 (фронтон с дверью) — юзер попросил развернуть.
            Фолбэк — процедурный сруб ниже. Живой дым и тёплое свечение — поверх спрайта. */
         const pxHut = pxOk(opt.px && opt.px.hut);
         if (pxHut) {
@@ -689,8 +690,8 @@ case 'hut': {
             ctx.fillStyle = wg;
             ctx.beginPath(); ctx.arc(cxh, y + TILE * 0.6, TILE * 1.1, 0, 6.2832); ctx.fill();
           }
-          // живой дым из трубы
-          const ct = opt.time || 0, chX = dx + dw * 0.40, chY = dy + dh * 0.12;
+          // живой дым из трубы (труба слева на длинной стене кадра 0)
+          const ct = opt.time || 0, chX = dx + dw * 0.20, chY = dy + dh * 0.30;
           for (let i = 0; i < 4; i++) {
             const ph = ((ct * 0.28 + i * 0.25) % 1);
             const sy2 = chY - ph * TILE * 1.5;
