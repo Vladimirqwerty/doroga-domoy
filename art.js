@@ -680,7 +680,7 @@ case 'hut': {
           softShadow(ctx, cxh, y + TILE * 1.8, dw * 0.32, TILE * 0.22, 0.42);
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(pxHut, 0, 96, 96, 96, dx, dy, dw, dh);
+          ctx.drawImage(opt.px.hut, 0, 96, 96, 96, dx, dy, dw, dh);
           ctx.restore();
           // тёплое свечение окна/двери ночью
           if (opt.night) {
@@ -930,7 +930,7 @@ case 'hut': {
           softShadow(ctx, bxm + bwm * 0.5, bym + bhm + TILE * 0.2, bwm * 0.45, TILE * 0.2, 0.42);
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(pxMed, 0, 0, 96, 96, dx, dy, dw, dh);
+          ctx.drawImage(opt.px.medpost, 0, 0, 96, 96, dx, dy, dw, dh);
           ctx.restore();
           // щит с красным крестом на фронтоне (маркер медпункта)
           const sgx = dx + dw * 0.5, sgy = dy + dh * 0.30, sgw = TILE * 0.42;
