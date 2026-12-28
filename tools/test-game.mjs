@@ -1811,7 +1811,7 @@ check('база (дом или машина) в центре карты', (() =>
 /* 23. ГРАФИКА Ф2: пиксельный мир (земля/деревья/кусты/камни) */
 {
   goSandbox();
-  const W = ['floors','water','rocks','veg','tree02','tree03','burned1','burned2','broken1','broken2','moss1','moss2'];
+  const W = ['floors','water','rocks','veg','tree02','tree03','burned1','burned2','broken1','broken2','moss1','moss2','crate','medbox','rubble','wreckpile'];
   check('ГФ2: мировые атласы лежат в img/px/world', W.every(n => fs.existsSync(path.join(ROOT, 'img/px/world/' + n + '.png'))),
     W.filter(n => !fs.existsSync(path.join(ROOT, 'img/px/world/' + n + '.png'))).join(','));
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -1852,8 +1852,8 @@ check('база (дом или машина) в центре карты', (() =>
   const tw = tb.readUInt32BE(16), th = tb.readUInt32BE(20);
   check('ГФ8: trees.png = 5 клеток 48×72 (пни-снаги убраны)', tw === 5 * 48 && th === 72, tw + 'x' + th);
   const sw8 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  check('ГФ8: новые атласы в precache sw.js и CACHE=v42',
-    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v42'") >= 0, '');
+  check('ГФ8: новые атласы в precache sw.js и CACHE=v43',
+    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v43'") >= 0, '');
   const art8 = fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8');
   check('ГФ8: art.js — одиночные деревья, дерево удара, пиксельный Лазарев',
     art8.indexOf('px.trees') >= 0 && art8.indexOf('drawHitTree') >= 0 &&
@@ -2518,27 +2518,27 @@ check('база (дом или машина) в центре карты', (() =>
   check('р1.9: тап ластиком по остову не сносит его', st.structs.some(s => s.type === 'car_wreck'), st.structs.map(s => s.type).join(','));
   el('btnEraseTool').click();
   st.paused = false;   // хаб-тап мог поставить паузу
-  /* дневной потолок (р1.16: зависит от дня — поздний день = 22) */
+  /* дневной потолок (р1.16: зависит от дня; ГФ8.15: в Акте 1 ×0.5 — поздний день = 11) */
   st.time = 5; st.day = 5;
   let n = 0;
   for (let i = 0; i < 40; i++) { if (Z().spawnZombie()) n++; }
-  check('р1.16: поздний день — потолок 22', n === 22, 'заспавнилось ' + n + ' из 40 вызовов, maxZ=' + Z().maxZ);
+  check('р1.16: поздний день — потолок 11 (Акт 1 ×0.5)', n === 11, 'заспавнилось ' + n + ' из 40 вызовов, maxZ=' + Z().maxZ);
   st.day = 1; st.zombies = [];
   let nE = 0;
   for (let i = 0; i < 20; i++) { if (Z().spawnZombie()) nE++; }
-  check('р1.16: день 1 — тихо (потолок 10)', nE === 10, 'заспавнилось ' + nE + ', maxZ=' + Z().maxZ);
+  check('р1.16: день 1 — тихо (потолок 5, Акт 1 ×0.5)', nE === 5, 'заспавнилось ' + nE + ', maxZ=' + Z().maxZ);
   st.zombies = [];
-  /* ночной потолок 55 (свежий мир, поздняя ночь) */
+  /* ночной потолок (свежий мир, поздняя ночь) */
   goSandbox();
   const stN = Z().state;
   stN.time = Z().DAY_LEN + 5; stN.day = 8;
   let nN = 0;
   for (let i = 0; i < 80; i++) { if (Z().spawnZombie()) nN++; }
-  check('р1.16: поздняя ночь — потолок 55', nN === 55, 'заспавнилось ' + nN + ', maxZ=' + Z().maxZ);
+  check('р1.16: поздняя ночь — потолок 28 (Акт 1 ×0.5)', nN === 28, 'заспавнилось ' + nN + ', maxZ=' + Z().maxZ);
   stN.zombies = []; stN.day = 1;
   let nN1 = 0;
   for (let i = 0; i < 30; i++) { if (Z().spawnZombie()) nN1++; }
-  check('р1.16: ночь 1 — умеренно (потолок 18)', nN1 === 18, 'заспавнилось ' + nN1 + ', maxZ=' + Z().maxZ);
+  check('р1.16: ночь 1 — умеренно (потолок 9, Акт 1 ×0.5)', nN1 === 9, 'заспавнилось ' + nN1 + ', maxZ=' + Z().maxZ);
   /* деспаун дальнего (освобождаем два слота из-под потолка) */
   Z().killZombie(stN.zombies[0]); Z().killZombie(stN.zombies[0]);
   const zf = Z().spawnZombie();

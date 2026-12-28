@@ -1377,6 +1377,13 @@ case 'hut': {
       }
       case 'crate': {
         softShadow(ctx, x + 5, y + 6, 15, 7, 0.32);
+        /* ГФ8.15: пиксельный ящик (crate.png), фолбэк — процедурный */
+        if (pxOk(opt.px && opt.px.crate)) {
+          ctx.save(); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(opt.px.crate, x - 14, y - 13, 28, 26);
+          ctx.restore();
+          break;
+        }
         rect(ctx, x - 13, y - 12, 26, 24, '#2f6a76');
         rect(ctx, x - 13, y - 12, 26, 5, shade('#2f6a76', 0.14));
         rect(ctx, x - 13, y + 6, 26, 6, shade('#2f6a76', -0.24));
@@ -1388,8 +1395,37 @@ case 'hut': {
         ell(ctx, x, y, 2.2, 2.2, '#7ee0d0');
         break;
       }
+      case 'medbox': {   /* ГФ8.15: пиксельная аптечка (medbox.png) */
+        softShadow(ctx, x + 5, y + 6, 15, 7, 0.32);
+        if (pxOk(opt.px && opt.px.medbox)) {
+          ctx.save(); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(opt.px.medbox, x - 14, y - 12, 28, 22);
+          ctx.restore();
+          break;
+        }
+        rect(ctx, x - 13, y - 11, 26, 21, '#dfe2d8');
+        rect(ctx, x - 13, y - 11, 26, 4, '#c9cdc2');
+        rect(ctx, x - 2, y - 6, 4, 11, '#c14a46'); rect(ctx, x - 6, y - 2, 12, 4, '#c14a46');
+        break;
+      }
+      case 'wreckPile': {   /* ГФ8.15: пиксельный хлам остова (wreckPile.png); без спрайта — rubble-фолбэк */
+        softShadow(ctx, x + 5, y + 6, 16, 7, 0.32);
+        if (pxOk(opt.px && opt.px.wreckPile)) {
+          ctx.save(); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(opt.px.wreckPile, x - 17, y - 12, 34, 24);
+          ctx.restore();
+          break;
+        }
+      }
       default: {                          // rubble — куча обломков
         softShadow(ctx, x + 3, y + 4, 16, 7, 0.3);
+        /* ГФ8.15: пиксельный лом (rubble.png), фолбэк — процедурный */
+        if (pxOk(opt.px && opt.px.rubble)) {
+          ctx.save(); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(opt.px.rubble, x - 16, y - 12, 32, 22);
+          ctx.restore();
+          break;
+        }
         const cols = ['#5f646c', '#6d7379', '#4b5056', '#7a8087'];
         for (let i = 0; i < 6; i++) {
           const a = rnd() * 6.2832, rr = rnd() * 11;
@@ -1738,7 +1774,7 @@ case 'hut': {
       const sn = Math.sin(face), cs = Math.cos(face);
       const row = Math.abs(sn) >= Math.abs(cs) ? (sn > 0 ? 0 : 3) : (cs > 0 ? 2 : 1);
       const fr = dead ? 0 : Math.floor(t * 7 + phase) % 6;
-      const S = 2 * s;                                   // walker = ровно размер героя
+      const S = 2;                                       // ГФ8.15: ВСЕ заражённые — размер героя (huge-масштабы убраны)
       const lgx = cs * lunge * 7, lgy = sn * lunge * 7;
       if (!dead) softShadow(ctx, x + 2 * s, y + 3 * s, 11 * s, 5 * s, 0.34);
       ctx.save();

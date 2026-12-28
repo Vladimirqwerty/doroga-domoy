@@ -14,9 +14,13 @@
   /* р1.9/р1.16: потолок зависит от дня — «это же только пролог»: ранние дни тихие,
      к 4-му дню днём 22, к 8-му ночью 55; далёкие деспаунятся */
   const MAX_Z_DAY = 22, MAX_Z_NIGHT = 55;
-  const maxZ = () => (isNight()
-    ? Math.min(MAX_Z_NIGHT, 12 + state.day * 6)
-    : Math.min(MAX_Z_DAY, 6 + state.day * 4));
+  const maxZ = () => {
+    const base = isNight()
+      ? Math.min(MAX_Z_NIGHT, 12 + state.day * 6)
+      : Math.min(MAX_Z_DAY, 6 + state.day * 4);
+    /* ГФ8.15: в Акте 1 заражённых вдвое меньше (юзер: перебор) */
+    return (state.campaign && state.campaign.act1) ? Math.max(4, Math.round(base * 0.5)) : base;
+  };
   const SAVE_KEY = 'zs_v1';
   const PLAYER_SPEED = 168, BUILD_RANGE = 195;
   const MELEE_DMG = 46, MELEE_RANGE = 68, MELEE_CD = 0.42;
@@ -2357,7 +2361,8 @@
       tree02: 'img/px/world/tree02.png', tree03: 'img/px/world/tree03.png',
       burned1: 'img/px/world/burned1.png', burned2: 'img/px/world/burned2.png',
       broken1: 'img/px/world/broken1.png', broken2: 'img/px/world/broken2.png',
-      moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png' };
+      moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png',
+      crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png' };
     const CAR = { carRed: 'img/px/car_red.png', carWreck: 'img/px/car_wreck_red.png', hitTree: 'img/px/hit_tree.png' };
     /* ГФ8: персонажи (CraftPix base, перекраска под Лазарева) — не обязательны для обычной игры */
     const PERS = { lazWalk: 'img/px/lazarus_walk.png', lazSit: 'img/px/lazarus_sit.png', lazDown: 'img/px/lazarus_down.png' };
@@ -3332,7 +3337,8 @@
   /* ==================== ЗОМБИ ==================== */
   function spawnZombie(forceType) {
     if (preAct1()) return null;   // р1.18: до Акта 1 заражённых нет вовсе
-    if (state.zombies.length >= maxZ()) return;   // р1.9: дневной/ночной потолок
+    /* ГФ8.15: рейдеры — сценарный набег, потолок не держит их (иначе рейд «терялся» при полном капе) */
+    if (state.zombies.length >= maxZ() && forceType !== 'raider') return;   // р1.9: потолок фоновых заражённых
     let type = forceType;
     if (!type) {
       const day = state.day;
