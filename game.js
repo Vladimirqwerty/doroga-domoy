@@ -1967,14 +1967,14 @@
   }
   function drawNpcSprite(n, x, y) {
     const def = NPC_DATA[n.id] || NPC_DATA.lazar;
-    /* ГФ8: пиксельный Лазарев (lazarus_walk), остальные NPC (Крош) — процедурный */
-    const pim = PX.lazWalk;
-    if (n.id === 'lazar' && pim && pim.ok) {
+    /* ГФ8.14: Крош и Лазарев — пиксельные (krosh.png / lazarus_walk.png), прочие — процедурный фолбэк */
+    const sheet = n.id === 'krosh' ? PX.krosh : PX.lazWalk;
+    if (sheet && sheet.ok && (n.id === 'krosh' || n.id === 'lazar')) {
       const fr = Math.floor(state.t * (n.job ? 1.1 : 0.4)) % 6;
       const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;   // кроп тела — как у героя
       ART.softShadow(ctx, x, y + 2, 13, 4, 0.28);
       ctx.save(); ctx.imageSmoothingEnabled = false;
-      ctx.drawImage(pim, fr * 64 + BX, BY, BW, BH, x - (BW * S) / 2, y - BH * S + 6, BW * S, BH * S);
+      ctx.drawImage(sheet, fr * 64 + BX, BY, BW, BH, x - (BW * S) / 2, y - BH * S + 6, BW * S, BH * S);
       ctx.restore();
     } else {
       ART.drawHuman(ctx, x, y, { phase: state.t * (n.job ? 0.9 : 0.35), face: 1, colors: def.colors, scale: 1 });
@@ -2347,6 +2347,7 @@
   let pxCarLoaded = false;     // ГФ7: машина пролога + остов + дерево удара (независимо)
   let pxPersLoaded = false;    // ГФ8: персонажи — Лазарев и позы (независимо)
   let pxDecorLoaded = false;   // ГФ8.10: декор хижины — лампа/рюкзак/ботинок (независимо)
+  let pxNpcLoaded = false;     // ГФ8.14: Крош + заражённые/рейдеры — пиксельные листы (независимо)
   (function loadPx() {
     if (typeof Image === 'undefined') return;   // headless-тесты: атласов нет — фолбэк-рендер
     /* ГФ1: хижина (img/px/), ГФ2: мир (img/px/world/), ГФ7: машина (img/px/car_*.png), ГФ8: персонажи.
@@ -2362,21 +2363,29 @@
     const PERS = { lazWalk: 'img/px/lazarus_walk.png', lazSit: 'img/px/lazarus_sit.png', lazDown: 'img/px/lazarus_down.png' };
     /* ГФ8.10: декор хижины — попиксельные спрайты в стиле атласа (наши, без внешнего источника) */
     const DECOR = { lamp: 'img/px/lamp.png', pack: 'img/px/pack.png', boots: 'img/px/boots.png', rug: 'img/px/rug.png' };
+    /* ГФ8.14: Крош и заражённые/рейдеры — листы формата героя (CraftPix base, наши палитры/правки) */
+    const NPCS = {
+      krosh: 'img/px/krosh.png',
+      zWalker: 'img/px/zombie_walker.png', zRunner: 'img/px/zombie_runner.png', zBrute: 'img/px/zombie_brute.png',
+      zSpitter: 'img/px/zombie_spitter.png', zTank: 'img/px/zombie_tank.png', zRaider: 'img/px/zombie_raider.png'
+    };
     const queue = [];
     for (const k in HOUSE) queue.push([k, HOUSE[k], 1]);
     for (const k in WORLD) queue.push([k, WORLD[k], 2]);
     for (const k in CAR) queue.push([k, CAR[k], 3]);
     for (const k in PERS) queue.push([k, PERS[k], 4]);
     for (const k in DECOR) queue.push([k, DECOR[k], 5]);
+    for (const k in NPCS) queue.push([k, NPCS[k], 6]);
     /* р1.хх: onerror — НЕ успех (broken-картинка валится в drawImage InvalidStateError). Ретрай до 3. */
     const MAX_TRIES = 3;
-    let hi = 0, houseOk = 0, worldOk = 0, carOk = 0, persOk = 0, decorOk = 0;
+    let hi = 0, houseOk = 0, worldOk = 0, carOk = 0, persOk = 0, decorOk = 0, npcOk = 0;
     function done() {
       pxLoaded = houseOk === Object.keys(HOUSE).length;
       pxWorldLoaded = worldOk === Object.keys(WORLD).length;
       pxCarLoaded = carOk === Object.keys(CAR).length;
       pxPersLoaded = persOk === Object.keys(PERS).length;
       pxDecorLoaded = decorOk === Object.keys(DECOR).length;
+      pxNpcLoaded = npcOk === Object.keys(NPCS).length;
       if (pxWorldLoaded && rebakeGround) rebakeGround();
     }
     function step() {
@@ -2385,14 +2394,14 @@
       const im = new Image();
       im.onload = () => {
         PX[key] = im; PX[key].ok = true;
-        if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else decorOk++;
+        if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else if (group === 5) decorOk++; else npcOk++;
         hi++; step();
       };
       im.onerror = () => {
         PX[key] = im;
         const t = (im.tries = (im.tries || 0) + 1);
-        if (t < MAX_TRIES) { queue.push([key, path, group]); hi++; step(); }   // ретрай в конец очереди
-        else { if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else decorOk++; hi++; step(); }   // финал: фолбэк по группе
+        if (t < MAX_TRIES) { queue.push([key, path, group]); hi++; step(); }
+        else { if (group === 1) houseOk++; else if (group === 2) worldOk++; else if (group === 3) carOk++; else if (group === 4) persOk++; else if (group === 5) decorOk++; else npcOk++; hi++; step(); }
       };
       im.src = path;
     }
@@ -4915,7 +4924,8 @@
       squash: z.squashT > 0,   // V: сплющивание
       hitDir: z.hitDir,        // V: микросдвиг от удара
       lunge: Math.max(0, z.lungeT) / 0.15,   // V: выпад
-      hp: clamp(z.hp / z.maxHp, 0, 1)
+      hp: clamp(z.hp / z.maxHp, 0, 1),
+      px: PX                   // ГФ8.14: пиксельные листы заражённых
     });
     // орёл подсвечивал врагов — питомцы убраны (2026-12-15)
   }
@@ -5230,7 +5240,7 @@
       ctx.translate(c.x, c.y);
       ctx.rotate(sign * fall * 1.5708);
       ctx.globalAlpha = fade;
-      ART.drawZombie(ctx, c.type, 0, 0, { time: state.t, phase: 0, face: 0, dead: fall });
+      ART.drawZombie(ctx, c.type, 0, 0, { time: state.t, phase: 0, face: 0, dead: fall, px: PX });
       ctx.restore();
     }
     ctx.globalAlpha = 1;
@@ -6537,7 +6547,7 @@
     useItem,   // р1.24: медикаменты
     updateHUD, buildInv,   // Э5: HUD/чипы — для проверок иконки монет и золота
     pxReady, houseCacheInfo,   // ГФ1: пиксельная хижина
-    pxDbg: () => ({ pxLoaded, pxWorldLoaded, pxCarLoaded, pxPersLoaded, pxDecorLoaded, houseOkCount: Object.keys(PX).filter(n => PX[n] && PX[n].ok).length, brokenNames: Object.keys(PX).filter(n => !PX[n] || !PX[n].ok) }),   // ГФ2/ГФ8: отладка атласов
+    pxDbg: () => ({ pxLoaded, pxWorldLoaded, pxCarLoaded, pxPersLoaded, pxDecorLoaded, pxNpcLoaded, houseOkCount: Object.keys(PX).filter(n => PX[n] && PX[n].ok).length, brokenNames: Object.keys(PX).filter(n => !PX[n] || !PX[n].ok) }),   // ГФ2/ГФ8: отладка атласов
     repCamp, repAdd, repTier, repName, REP_TIERS, save, load,   // Э5: репутация лагеря и сейв v12
     deliverLeft, deliverRes, DELIVER_MAX,   // Э5: передача излишков
     campAllyTick,   // Э5: союзник лагеря на реп 100

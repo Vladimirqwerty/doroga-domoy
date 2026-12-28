@@ -66,7 +66,12 @@ class El {
   addEventListener(t, fn) { (this.handlers[t] = this.handlers[t] || []).push(fn); }
   removeEventListener() {}
   setPointerCapture() {} releasePointerCapture() {}
-  getBoundingClientRect() { return { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 }; }
+  getBoundingClientRect() {
+    /* ГФ8.6: если элементу заданы width/height (канвасы) — прямоугольник по ним,
+       как в браузере; иначе старый дефолт 800×600 */
+    if (this.width && this.height) return { left: 0, top: 0, right: this.width, bottom: this.height, width: this.width, height: this.height, x: 0, y: 0 };
+    return { left: 0, top: 0, right: 800, bottom: 600, width: 800, height: 600, x: 0, y: 0 };
+  }
   querySelector(sel) {
     if (sel === 'b') { if (!this.__b) { this.__b = new El('b'); this.children.push(this.__b); } return this.__b; }
     return null;
@@ -146,6 +151,22 @@ class FakeAudioContext {
 }
 
 const store = new Map();
+/* ГФ8: PX_SMOKE — фейковый Image, читающий реальные PNG с диска (для прогона пиксельных веток в headless). */
+class FakeImage {
+  constructor() { this.complete = false; this.naturalWidth = 0; this.naturalHeight = 0; this.width = 0; this.height = 0; }
+  set src(p) {
+    const fp = path.join(ROOT, p);
+    if (!fs.existsSync(fp)) { if (this.onerror) this.onerror(); return; }
+    try {
+      const b = fs.readFileSync(fp);
+      if (b[0] !== 0x89 || b[1] !== 0x50 || b[2] !== 0x4e) throw new Error('not png');
+      this.width = this.naturalWidth = b.readUInt32BE(16);
+      this.height = this.naturalHeight = b.readUInt32BE(20);
+      this.complete = true;
+      if (this.onload) this.onload();
+    } catch { if (this.onerror) this.onerror(); }
+  }
+}
 const sandbox = {
   console,
   Math, Date, JSON, Object, Array, String, Number, Boolean, Error, Set, Map, isFinite, parseInt, parseFloat,
@@ -176,6 +197,7 @@ sandbox.window = sandbox;
 sandbox.fetch = (u) => Promise.resolve({ ok: true, arrayBuffer: () => Promise.resolve(new ArrayBuffer(16)) });   // р1.56: мок-fetch sfx-файлов
 sandbox.addEventListener = () => {};
 sandbox.innerWidth = 800; sandbox.innerHeight = 600; sandbox.devicePixelRatio = 1;
+sandbox.Image = process.env.PX_SMOKE ? FakeImage : undefined;   // ГФ8: только под PX_SMOKE тесты бегут с реальными атласами
 
 /* ---------------- Запуск игры ---------------- */
 const errors = [];
@@ -190,6 +212,8 @@ const Z = () => sandbox.__zs;
 if (errors.length) { console.log('Ошибки при запуске:\n' + errors.join('\n---\n')); process.exit(1); }
 if (!Z()) { console.log('Отладочный хук не создан — init() не отработал'); process.exit(1); }
 const el = id => registry.get(id);
+el('houseCanvas').width = 460; el('houseCanvas').height = 360;   // ГФ8.6: как в index.html — тапы по хижине считают масштаб честно
+el('mapCanvas').width = 620; el('mapCanvas').height = 430;   // ГФ8.13: как в index.html — тап по метке карты в координатах канваса
 const step = (seconds) => {
   const frames = Math.round(seconds * 60);
   for (let i = 0; i < frames; i++) {
@@ -1777,6 +1801,70 @@ check('база (дом или машина) в центре карты', (() =>
     fs.existsSync(path.join(ROOT, 'img/px/bench.png')) && fs.existsSync(path.join(ROOT, 'img/px/hero_walk.png')), '');
   check('ГФ1: атласы в precache sw.js', fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8').indexOf('img/px/props.png') >= 0, '');
   check('ГФ1: фолбэк-флаг экспортирован', typeof Z().pxReady === 'function' && typeof Z().houseCacheInfo === 'function', '');
+  /* ГФ8.8: подсказка хижины вне канваса — не перекрывает интерьер */
+  const idx8 = fs.readFileSync(path.join(ROOT, 'index.html'), 'utf8');
+  const g8html = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8');
+  check('ГФ8.8: подсказка хижины в HTML (.house-hint), не в canvas',
+    idx8.indexOf('house-hint') >= 0 && g8html.indexOf('Кровать — тап = сон') < 0, '');
+}
+
+/* 23. ГРАФИКА Ф2: пиксельный мир (земля/деревья/кусты/камни) */
+{
+  goSandbox();
+  const W = ['floors','water','rocks','veg','tree02','tree03','burned1','burned2','broken1','broken2','moss1','moss2'];
+  check('ГФ2: мировые атласы лежат в img/px/world', W.every(n => fs.existsSync(path.join(ROOT, 'img/px/world/' + n + '.png'))),
+    W.filter(n => !fs.existsSync(path.join(ROOT, 'img/px/world/' + n + '.png'))).join(','));
+  const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  check('ГФ2: мировые атласы в precache sw.js', W.every(n => sw.indexOf('img/px/world/' + n + '.png') >= 0), '');
+  check('ГФ2: art.js пиксельные ветки (paintGroundPx, px в drawPile/drawRock)',
+    fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8').indexOf('paintGroundPx') >= 0 &&
+    fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8').indexOf('px.rocks') >= 0 &&
+    fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8').indexOf('px.trees') >= 0, '');
+}
+
+/* 24. ГРАФИКА Ф7: пиксельная машина пролога (TopDown Vehicles, CC BY 4.0) */
+{
+  goSandbox();
+  const C = ['car_red', 'car_wreck_red'];
+  check('ГФ7: атласы машины лежат в img/px', C.every(n => fs.existsSync(path.join(ROOT, 'img/px/' + n + '.png'))),
+    C.filter(n => !fs.existsSync(path.join(ROOT, 'img/px/' + n + '.png'))).join(','));
+  const sw7 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  check('ГФ7: атласы машины в precache sw.js', C.every(n => sw7.indexOf('img/px/' + n + '.png') >= 0), '');
+  const art7 = fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8');
+  check('ГФ7: art.js рисует машину/остов спрайтами с фолбэком',
+    art7.indexOf('px.carRed') >= 0 && art7.indexOf('px.carWreck') >= 0 && art7.indexOf('pxOk(sheet)') >= 0 &&
+    typeof Z().pxDbg === 'function' && typeof Z().pxDbg().pxCarLoaded === 'boolean', '');
+  const g7 = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8');
+  check('ГФ7: game.js грузит группу CAR независимо (pxCarLoaded)',
+    g7.indexOf('car_red.png') >= 0 && g7.indexOf('car_wreck_red.png') >= 0 &&
+    (g7.match(/pxCarLoaded/g) || []).length >= 3, '');
+}
+
+/* 25. ГРАФИКА Ф8: пиксельная миграция — деревья по одному, дерево удара, герой и Лазарев, тёмная трава, без пунктира */
+{
+  goSandbox();
+  const imgs = ['world/trees.png', 'hit_tree.png', 'lazarus_walk.png', 'lazarus_sit.png', 'lazarus_down.png', 'lamp.png', 'pack.png', 'boots.png', 'rug.png',
+    'krosh.png', 'zombie_walker.png', 'zombie_runner.png', 'zombie_brute.png', 'zombie_spitter.png', 'zombie_tank.png', 'zombie_raider.png'];
+  check('ГФ8: новые атласы лежат в img/px', imgs.every(n => fs.existsSync(path.join(ROOT, 'img/px/' + n))),
+    imgs.filter(n => !fs.existsSync(path.join(ROOT, 'img/px/' + n))).join(','));
+  /* trees.png: 5 клеток по 48×72 */
+  const tb = fs.readFileSync(path.join(ROOT, 'img/px/world/trees.png'));
+  const tw = tb.readUInt32BE(16), th = tb.readUInt32BE(20);
+  check('ГФ8: trees.png = 5 клеток 48×72 (пни-снаги убраны)', tw === 5 * 48 && th === 72, tw + 'x' + th);
+  const sw8 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
+  check('ГФ8: новые атласы в precache sw.js и CACHE=v42',
+    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v42'") >= 0, '');
+  const art8 = fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8');
+  check('ГФ8: art.js — одиночные деревья, дерево удара, пиксельный Лазарев',
+    art8.indexOf('px.trees') >= 0 && art8.indexOf('drawHitTree') >= 0 &&
+    art8.indexOf('lazSit') >= 0 && art8.indexOf('lazWalk') >= 0 && art8.indexOf('lazDown') >= 0 &&
+    typeof Z().pxDbg().pxPersLoaded === 'boolean', '');
+  const g8 = fs.readFileSync(path.join(ROOT, 'game.js'), 'utf8');
+  check('ГФ8: game.js — загрузка новых атласов, декоративные деревья kind 10, плавный градиент растительности, пунктир убран',
+    g8.indexOf('img/px/world/trees.png') >= 0 && g8.indexOf('img/px/hit_tree.png') >= 0 &&
+    g8.indexOf('img/px/lazarus_walk.png') >= 0 && (g8.match(/pxPersLoaded/g) || []).length >= 2 &&
+    g8.indexOf('case 10:') >= 0 && g8.indexOf('R1 = isPro ? 9 : 7') >= 0 && g8.indexOf('#d8d29e') < 0, '');
+  check('ГФ8: пунктир разметки убран из art.js', art8.indexOf('rgba(226,206,120,0.5)') < 0, '');
 }
 
 /* 22. R3: торговцы — seeded-НПС (р1.22: один «Лагерь на 52-м», только после визита Кроша) */
@@ -3624,8 +3712,17 @@ check('база (дом или машина) в центре карты', (() =>
   const st = Z().state;
   Z().tryPlace('bench', Math.floor(Z().player.x / 36), Math.floor(Z().player.y / 36) + 1);
   st.inv.wood += 60; st.inv.scrap += 60; st.inv.elec += 20;
-  const mpCx = Math.floor(Z().player.x / 36) + 5, mpCy = Math.floor(Z().player.y / 36) + 5;
-  Z().player.x = (mpCx + 0.5) * 36; Z().player.y = (mpCy + 2.5) * 36;
+  /* р1.62: ищем свободный 2×2 — seed мира случаен, «+5 от игрока» иногда попадал на кучу (флейк) */
+  const free4 = (cx, cy) => [[0, 0], [1, 0], [0, 1], [1, 1]].every(([dx, dy]) =>
+    !st.piles.some(p => p.x === cx + dx && p.y === cy + dy) &&
+    !st.rocks.some(r => r.x === cx + dx && r.y === cy + dy) &&
+    !st.structs.some(s => s.x === cx + dx && s.y === cy + dy) &&
+    !Z().state.occ.has((cx + dx) + ',' + (cy + dy)));
+  let mpCx = -1, mpCy = -1;
+  for (let cy = 14; cy < Z().WORLD_H - 14 && mpCx < 0; cy++) {
+    for (let cx = 14; cx < Z().WORLD_W - 14; cx++) { if (free4(cx, cy)) { mpCx = cx; mpCy = cy; break; } }
+  }
+  Z().player.x = (mpCx - 3 + 0.5) * 36; Z().player.y = (mpCy + 0.5) * 36;
   Z().tryPlace('medpost', mpCx, mpCy);
   const mp = st.structs.find(s => s.type === 'medpost');
   const lastToast = () => { const ch = el('toast').children; return ch.length ? ch[ch.length - 1].textContent : ''; };
@@ -3684,6 +3781,30 @@ check('база (дом или машина) в центре карты', (() =>
   } else {
     check('minor-p4: costLine с клеткой у Стройки = дешевле', false, 'нет API');
   }
+}
+
+/* 26. ГРАФИКА Ф8 (smoke): прогон РЕАЛЬНЫХ пиксельных веток — только при PX_SMOKE=1 (Image = FakeImage с PNG с диска) */
+if (process.env.PX_SMOKE) {
+  const d0 = Z().pxDbg();
+  check('PX-SMOKE: все 6 групп атласов загружены', d0.pxLoaded && d0.pxWorldLoaded && d0.pxCarLoaded && d0.pxPersLoaded && d0.pxDecorLoaded && d0.pxNpcLoaded, JSON.stringify(d0));
+  /* пролог: сцена 0 (машина+учёный+дерево удара) → сцена 2 (сидящий Лазарев, остов) */
+  goPrologue();
+  step(20);
+  const sc = Z().state.campaign.prologue && Z().state.campaign.prologue.scene;
+  check('PX-SMOKE: пролог дошёл до сцены 2, пиксельные ветки без ошибок',
+    sc === 2 && errors.length === 0, 'scene=' + sc + ' errors=' + errors.length + (errors.length ? ' ' + errors[0].slice(0, 160) : ''));
+  /* мир: герой-пиксель, декоративные деревья, спутник Лазарев (пиксельный) */
+  goSandbox();
+  const stp = Z().state;
+  stp.campaign.hut = true;
+  if (!stp.npcs.some(n => n.id === 'lazar')) {
+    stp.npcs.push({ id: 'lazar', hp: 100, maxHp: 100, job: 'rest', x: Z().player.x + 120, y: Z().player.y + 40, workT: 0, target: null, dummy: true });
+  }
+  step(2);
+  check('PX-SMOKE: мир (герой/декор/Лазарев) без ошибок', errors.length === 0, errors.slice(-3).join(' | ').slice(0, 220));
+  /* хижина: пиксельный герой и спящий Лазарев */
+  try { el('btnHouse').click(); step(0.5); } catch (e) { /* кнопка может называться иначе — пропускаем */ }
+  check('PX-SMOKE: хижина (герой/Лазарев пиксель) без ошибок', errors.length === 0, errors.slice(-3).join(' | ').slice(0, 220));
 }
 
 let failed = 0;

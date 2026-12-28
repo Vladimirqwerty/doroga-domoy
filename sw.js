@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v41';
+const CACHE = 'zs-v42';
 const ASSETS = [
   './',
   './index.html',
@@ -20,6 +20,8 @@ const ASSETS = [
   './img/px/car_red.png', './img/px/car_wreck_red.png', './img/px/hit_tree.png',   // ГФ7/ГФ8: машина, остов, дерево удара (TopDown Vehicles, CC BY 4.0 @MinZiin_)
   './img/px/world/trees.png', './img/px/lazarus_walk.png', './img/px/lazarus_sit.png', './img/px/lazarus_down.png',   // ГФ8: деревья и Лазарев (CraftPix base, перекраска)
   './img/px/lamp.png', './img/px/pack.png', './img/px/boots.png', './img/px/rug.png',   // ГФ8.10/.11: декор хижины (наши попиксельные спрайты)
+  './img/px/krosh.png', './img/px/zombie_walker.png', './img/px/zombie_runner.png', './img/px/zombie_brute.png',   // ГФ8.14: Крош и заражённые (наши листы формата героя)
+  './img/px/zombie_spitter.png', './img/px/zombie_tank.png', './img/px/zombie_raider.png',
   './sfx/engine.mp3',
   './sfx/rain.mp3',
   './sfx/crash.mp3',

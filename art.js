@@ -1730,6 +1730,35 @@ case 'hut': {
     const swing = dead ? 0 : Math.sin(t * 6 + (type === 'runner' ? 1.6 : 0)) * 3.6 * s;
     const lean = (type === 'runner' ? 0.22 : type === 'brute' ? -0.08 : 0.1) + lunge * 0.38;   // V: выпад наклоняет вперёд
 
+    /* ГФ8.14: пиксельные заражённые/рейдеры — листы формата героя (кроп тела как у героя, S=2×scale).
+       Эффекты сохранены: наклон/выпад поворотом, squash трансформом, flash красным оверлеем, труп крутит вызывающий. */
+    const zsheet = o.px && ({ walker: o.px.zWalker, runner: o.px.zRunner, brute: o.px.zBrute, spitter: o.px.zSpitter, tank: o.px.zTank, raider: o.px.zRaider })[type];
+    if (pxOk(zsheet)) {
+      const face = o.face || 0;
+      const sn = Math.sin(face), cs = Math.cos(face);
+      const row = Math.abs(sn) >= Math.abs(cs) ? (sn > 0 ? 0 : 3) : (cs > 0 ? 2 : 1);
+      const fr = dead ? 0 : Math.floor(t * 7 + phase) % 6;
+      const S = 2 * s;                                   // walker = ровно размер героя
+      const lgx = cs * lunge * 7, lgy = sn * lunge * 7;
+      if (!dead) softShadow(ctx, x + 2 * s, y + 3 * s, 11 * s, 5 * s, 0.34);
+      ctx.save();
+      if (squash) { const mx = x + Math.cos(o.hitDir || 0) * 2, my = y + Math.sin(o.hitDir || 0) * 2; ctx.translate(mx, my); ctx.scale(1.08, 0.92); ctx.translate(-mx, -my); }
+      ctx.translate(x + lgx, y + lgy);
+      ctx.rotate(lean * 0.4 + lunge * 0.18);
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(zsheet, fr * 64 + 24, row * 64 + 20, 16, 26, -8 * S, -26 * S + 6, 16 * S, 26 * S);
+      ctx.restore();
+      if (flash) { ctx.globalAlpha = 0.4; ell(ctx, x + lgx, y + lgy - 24 * S, 13 * S, 16 * S, '#ff5240'); ctx.globalAlpha = 1; }
+      if (!dead && o.hp != null && o.hp < 1) {
+        const w = 22 * s, by = y - 26 * S;
+        ctx.fillStyle = 'rgba(0,0,0,0.55)';
+        ctx.fillRect(x - w / 2, by, w, 4 * s);
+        ctx.fillStyle = o.hpColor || '#d9534f';
+        ctx.fillRect(x - w / 2 + 0.5, by + 0.5, Math.max(0, (w - 1) * o.hp), 3 * s);
+      }
+      return;
+    }
+
     if (!dead) softShadow(ctx, x + 2 * s, y + 3 * s, 11 * s, 5 * s, 0.34);
     if (squash) {   // V: сплющивание вокруг ног + микросдвиг от направления удара
       // save строго внутри if: раньше save был безусловным, а restore — только при squash,
