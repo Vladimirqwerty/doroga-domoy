@@ -6294,8 +6294,17 @@
       const ns = addStruct(s.t, s.x + shift, s.y + shift, 1);
       ns.hp = s.hp; ns.energy = s.e || 0;
     }
-    /* р1.44: миграция — у медпунктов из старых сейвов (1×1) появились блокираторы 2×2 */
-    for (const mp of state.structs.filter(s => s.type === 'medpost')) {
+    /* ГФ9: гарантия базы — если Акт 1, а хижины нет (снесена зомби/потерялась в сейве) —
+       восстанавливаем сруб 3×3 в центре, иначе база пустая навсегда (структуры затираются при load) */
+    if (state.campaign && state.campaign.sector === 'act1' && !state.structs.some(s => s.type === 'hut')) {
+      addStruct('hut', CX, CY, 1);
+      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
+        if ((!dx && !dy) || structAt(CX + dx, CY + dy)) continue;
+        addStruct('hut_part', CX + dx, CY + dy, 1);
+      }
+      state.campaign.hut = { cx: CX, cy: CY };
+    }
+    /* р1.44: миграция — у медпунктов из старых сейвов (1×1) появились блокираторы 2×2 */    for (const mp of state.structs.filter(s => s.type === 'medpost')) {
       for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
         const nx = mp.x + dx, ny = mp.y + dy;
         if (!structAt(nx, ny)) {
