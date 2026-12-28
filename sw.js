@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v45';
+const CACHE = 'zs-v46';
 const ASSETS = [
   './',
   './index.html',
@@ -23,7 +23,8 @@ const ASSETS = [
   './img/px/krosh.png', './img/px/zombie_walker.png', './img/px/zombie_runner.png', './img/px/zombie_brute.png',   // ГФ8.14: Крош и заражённые (наши листы формата героя)
   './img/px/zombie_spitter.png', './img/px/zombie_tank.png', './img/px/zombie_raider.png',
   './img/px/world/crate.png', './img/px/world/medbox.png', './img/px/world/rubble.png', './img/px/world/wreckpile.png',   // ГФ8.15: ресурсы (наши попиксельные спрайты)
-  './img/px/world/rock1.png', './img/px/world/rock2.png', './img/px/world/rock3.png',   // ГФ8.16: валуны (CraftPix rocks, no_shadow)
+  './img/px/world/rock1.png', './img/px/world/rock2.png', './img/px/world/rock3.png',
+  './img/px/world/hut.png', './img/px/world/medpost.png',   // ГФ9: пиксельные дома
   './img/px/loot_axe.png', './img/px/loot_club.png', './img/px/loot_machete.png', './img/px/loot_medkit.png',   // ГФ8.17: спрайты лута (craftpix даунскейл)
   './img/px/loot_pistol.png', './img/px/loot_rifle.png', './img/px/loot_vest.png', './img/px/loot_trinket.png',
   './sfx/engine.mp3',

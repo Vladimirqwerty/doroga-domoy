@@ -669,6 +669,38 @@
         break;
       }
 case 'hut': {
+        /* ГФ9: пиксельная хижина — log-cabin (pixor-library-village, clean, кадр 1 — фронтон с дверью).
+           Фолбэк — процедурный сруб ниже. Живой дым и тёплое свечение — поверх спрайта. */
+        const pxHut = pxOk(opt.px && opt.px.hut);
+        if (pxHut) {
+          const cxh = x + TILE * 0.5;
+          const k = TILE / 21;                       // 96px кадр → ~164px, контент ~3T ширины
+          const dw = 96 * k, dh = 96 * k;
+          const dx = cxh - dw / 2, dy = y + TILE * 1.75 - dh;   // низ спрайта на уровне земли
+          softShadow(ctx, cxh, y + TILE * 1.8, dw * 0.32, TILE * 0.22, 0.42);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(pxHut, 0, 96, 96, 96, dx, dy, dw, dh);
+          ctx.restore();
+          // тёплое свечение окна/двери ночью
+          if (opt.night) {
+            const wg = ctx.createRadialGradient(cxh, y + TILE * 0.6, 2, cxh, y + TILE * 0.6, TILE * 1.1);
+            wg.addColorStop(0, 'rgba(255,208,120,0.30)'); wg.addColorStop(1, 'rgba(255,208,120,0)');
+            ctx.fillStyle = wg;
+            ctx.beginPath(); ctx.arc(cxh, y + TILE * 0.6, TILE * 1.1, 0, 6.2832); ctx.fill();
+          }
+          // живой дым из трубы
+          const ct = opt.time || 0, chX = dx + dw * 0.40, chY = dy + dh * 0.12;
+          for (let i = 0; i < 4; i++) {
+            const ph = ((ct * 0.28 + i * 0.25) % 1);
+            const sy2 = chY - ph * TILE * 1.5;
+            const sx2 = chX + Math.sin(ct * 1.1 + i * 2.1) * 3 + ph * TILE * 0.55;
+            const sr2 = TILE * (0.09 + ph * 0.16);
+            const sa2 = 0.5 * (1 - ph) * (i === 0 ? 0.9 : 1);
+            ell(ctx, sx2, sy2, sr2, sr2 * 0.72, 'rgba(176,176,170,' + sa2.toFixed(3) + ')');
+          }
+          break;
+        }
         // р1.23: хижина-сруб — НОВАЯ БАЗА Акта 1, ещё крупнее (референс «Чёрный Стартатель»):
         // спрайт ~4.1T на подложке 3×3, высокая крыша, крыльцо, окно, поленница, дымок
         const bx = x - TILE * 1.55, by = y - TILE * 0.7;   // левый верх дома
@@ -886,6 +918,47 @@ case 'hut': {
         break;
       }
       case 'medpost': {   /* р1.44: полноценное здание 2×2 — сруб, крыша, крыльцо-тент, щит с крестом, каталка */
+        /* ГФ9: пиксельный медпункт — cottage (pixor-library-village, clean, кадр 0 — соломенная крыша).
+           Поверх — щит с красным крестом (геймплейный маркер), ночное свечение, каталка. Фолбэк — процедурный ниже. */
+        const pxMed = pxOk(opt.px && opt.px.medpost);
+        if (pxMed) {
+          const bxm = x - TILE * 0.12, bym = y - TILE * 0.85;
+          const bwm = TILE * 2.9, bhm = TILE * 1.6;
+          const k = TILE / 25;                       // 96px кадр → ~138px
+          const dw = 96 * k, dh = 96 * k;
+          const dx = bxm + bwm * 0.5 - dw / 2, dy = bym + bhm + TILE * 0.15 - dh;   // низ на уровне земли
+          softShadow(ctx, bxm + bwm * 0.5, bym + bhm + TILE * 0.2, bwm * 0.45, TILE * 0.2, 0.42);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(pxMed, 0, 0, 96, 96, dx, dy, dw, dh);
+          ctx.restore();
+          // щит с красным крестом на фронтоне (маркер медпункта)
+          const sgx = dx + dw * 0.5, sgy = dy + dh * 0.30, sgw = TILE * 0.42;
+          ctx.fillStyle = '#efe9dc';
+          ctx.fillRect(sgx - sgw / 2, sgy, sgw, sgw * 0.88);
+          ctx.strokeStyle = '#b8b0a0'; ctx.lineWidth = 2;
+          ctx.strokeRect(sgx - sgw / 2, sgy, sgw, sgw * 0.88);
+          ctx.fillStyle = '#b8433a';
+          ctx.fillRect(sgx - sgw * 0.10, sgy + sgw * 0.10, sgw * 0.20, sgw * 0.68);
+          ctx.fillRect(sgx - sgw * 0.34, sgy + sgw * 0.32, sgw * 0.68, sgw * 0.24);
+          // тёплое окно: ночью светится — внутри кто-то дежурит
+          const ngt = opt.night, wxx = dx + dw * 0.28, wyy = dy + dh * 0.62;
+          ctx.fillStyle = ngt ? '#ffd98a' : 'rgba(42,33,24,0.0)';
+          ctx.fillRect(wxx - TILE * 0.26, wyy - TILE * 0.26, TILE * 0.52, TILE * 0.52);
+          if (ngt) {
+            const wg = ctx.createRadialGradient(wxx, wyy, 2, wxx, wyy, TILE * 0.9);
+            wg.addColorStop(0, 'rgba(255,214,140,0.35)'); wg.addColorStop(1, 'rgba(255,214,140,0)');
+            ctx.fillStyle = wg;
+            ctx.beginPath(); ctx.arc(wxx, wyy, TILE * 0.9, 0, 6.2832); ctx.fill();
+          }
+          // каталка-носилки у входа: рама + колёса + валик
+          ctx.strokeStyle = '#8d959b'; ctx.lineWidth = 2;
+          ctx.strokeRect(bxm + bwm * 1.04, bym + bhm * 0.62, TILE * 0.5, TILE * 0.16);
+          ell(ctx, bxm + bwm * 1.07, bym + bhm * 0.82, 3, 3, '#3a4046');
+          ell(ctx, bxm + bwm * 1.27, bym + bhm * 0.82, 3, 3, '#3a4046');
+          ell(ctx, bxm + bwm * 1.29, bym + bhm * 0.58, 5, 3.4, '#dfe5e8');
+          break;
+        }
         const bx = x - TILE * 0.12, by = y - TILE * 0.85;
         const bw = TILE * 2.9, bh = TILE * 1.6;
         softShadow(ctx, bx + bw * 0.5, by + bh + TILE * 0.22, bw * 0.48, TILE * 0.22, 0.42);

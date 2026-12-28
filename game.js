@@ -2364,7 +2364,8 @@
       broken1: 'img/px/world/broken1.png', broken2: 'img/px/world/broken2.png',
       moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png',
       crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png',
-      rock1: 'img/px/world/rock1.png', rock2: 'img/px/world/rock2.png', rock3: 'img/px/world/rock3.png' };
+      rock1: 'img/px/world/rock1.png', rock2: 'img/px/world/rock2.png', rock3: 'img/px/world/rock3.png',
+      hut: 'img/px/world/hut.png', medpost: 'img/px/world/medpost.png' };   /* ГФ9: пиксельные дома */
     /* ГФ8.17: спрайты лута на земле (craftpix даунскейл + свои) */
     const LOOTSPR = {
       lootAxe: 'img/px/loot_axe.png', lootClub: 'img/px/loot_club.png', lootMachete: 'img/px/loot_machete.png',
