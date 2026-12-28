@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v43';
+const CACHE = 'zs-v44';
 const ASSETS = [
   './',
   './index.html',
@@ -23,6 +23,7 @@ const ASSETS = [
   './img/px/krosh.png', './img/px/zombie_walker.png', './img/px/zombie_runner.png', './img/px/zombie_brute.png',   // ГФ8.14: Крош и заражённые (наши листы формата героя)
   './img/px/zombie_spitter.png', './img/px/zombie_tank.png', './img/px/zombie_raider.png',
   './img/px/world/crate.png', './img/px/world/medbox.png', './img/px/world/rubble.png', './img/px/world/wreckpile.png',   // ГФ8.15: ресурсы (наши попиксельные спрайты)
+  './img/px/world/rock1.png', './img/px/world/rock2.png', './img/px/world/rock3.png',   // ГФ8.16: валуны (CraftPix rocks, no_shadow)
   './sfx/engine.mp3',
   './sfx/rain.mp3',
   './sfx/crash.mp3',

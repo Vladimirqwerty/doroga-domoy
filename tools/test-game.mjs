@@ -1811,7 +1811,7 @@ check('база (дом или машина) в центре карты', (() =>
 /* 23. ГРАФИКА Ф2: пиксельный мир (земля/деревья/кусты/камни) */
 {
   goSandbox();
-  const W = ['floors','water','rocks','veg','tree02','tree03','burned1','burned2','broken1','broken2','moss1','moss2','crate','medbox','rubble','wreckpile'];
+  const W = ['floors','water','rocks','veg','tree02','tree03','burned1','burned2','broken1','broken2','moss1','moss2','crate','medbox','rubble','wreckpile','rock1','rock2','rock3'];
   check('ГФ2: мировые атласы лежат в img/px/world', W.every(n => fs.existsSync(path.join(ROOT, 'img/px/world/' + n + '.png'))),
     W.filter(n => !fs.existsSync(path.join(ROOT, 'img/px/world/' + n + '.png'))).join(','));
   const sw = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
@@ -1852,8 +1852,8 @@ check('база (дом или машина) в центре карты', (() =>
   const tw = tb.readUInt32BE(16), th = tb.readUInt32BE(20);
   check('ГФ8: trees.png = 5 клеток 48×72 (пни-снаги убраны)', tw === 5 * 48 && th === 72, tw + 'x' + th);
   const sw8 = fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8');
-  check('ГФ8: новые атласы в precache sw.js и CACHE=v43',
-    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v43'") >= 0, '');
+  check('ГФ8: новые атласы в precache sw.js и CACHE=v44',
+    imgs.every(n => sw8.indexOf('img/px/' + n) >= 0) && sw8.indexOf("const CACHE = 'zs-v44'") >= 0, '');
   const art8 = fs.readFileSync(path.join(ROOT, 'art.js'), 'utf8');
   check('ГФ8: art.js — одиночные деревья, дерево удара, пиксельный Лазарев',
     art8.indexOf('px.trees') >= 0 && art8.indexOf('drawHitTree') >= 0 &&

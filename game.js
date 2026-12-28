@@ -2362,7 +2362,8 @@
       burned1: 'img/px/world/burned1.png', burned2: 'img/px/world/burned2.png',
       broken1: 'img/px/world/broken1.png', broken2: 'img/px/world/broken2.png',
       moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png',
-      crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png' };
+      crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png',
+      rock1: 'img/px/world/rock1.png', rock2: 'img/px/world/rock2.png', rock3: 'img/px/world/rock3.png' };
     const CAR = { carRed: 'img/px/car_red.png', carWreck: 'img/px/car_wreck_red.png', hitTree: 'img/px/hit_tree.png' };
     /* ГФ8: персонажи (CraftPix base, перекраска под Лазарева) — не обязательны для обычной игры */
     const PERS = { lazWalk: 'img/px/lazarus_walk.png', lazSit: 'img/px/lazarus_sit.png', lazDown: 'img/px/lazarus_down.png' };

@@ -1412,7 +1412,7 @@ case 'hut': {
         softShadow(ctx, x + 5, y + 6, 16, 7, 0.32);
         if (pxOk(opt.px && opt.px.wreckPile)) {
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.wreckPile, x - 17, y - 12, 34, 24);
+          ctx.drawImage(opt.px.wreckPile, x - 22, y - 15, 44, 30);
           ctx.restore();
           break;
         }
@@ -1422,7 +1422,7 @@ case 'hut': {
         /* ГФ8.15: пиксельный лом (rubble.png), фолбэк — процедурный */
         if (pxOk(opt.px && opt.px.rubble)) {
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.rubble, x - 16, y - 12, 32, 22);
+          ctx.drawImage(opt.px.rubble, x - 20, y - 13, 40, 26);
           ctx.restore();
           break;
         }
@@ -1443,7 +1443,18 @@ case 'hut': {
 
   function drawRock(ctx, x, y, r, o) {
     const opt = o || {};
-    /* ГФ2: пиксельный валун (Rocks, коричневые) вместо процедурного серого. Фолбэк — старый. */
+    /* ГФ8.16: одиночные валуны (CraftPix rocks no_shadow, тень выпечена) — детерминированный выбор.
+       Старый кроп px.rocks — фолбэк, затем процедурный. */
+    const boulders = [opt.px && opt.px.rock1, opt.px && opt.px.rock2, opt.px && opt.px.rock3].filter(pxOk);
+    if (boulders.length) {
+      const im = boulders[Math.abs(Math.round(x * 0.13 + y * 0.29)) % boulders.length];
+      ctx.save();
+      ctx.imageSmoothingEnabled = false;
+      const w = 64 * 0.72, h = 64 * 0.72;
+      ctx.drawImage(im, x - w / 2, y - h * 0.72, w, h);
+      ctx.restore();
+      return;
+    }
     const px = opt.px;
     if (pxOk(px && px.rocks)) {
       softShadow(ctx, x + 3, y + 5, r * 1.05, r * 0.45, 0.32);
