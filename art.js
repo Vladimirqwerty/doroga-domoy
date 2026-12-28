@@ -680,7 +680,7 @@ case 'hut': {
           softShadow(ctx, cxh, y + TILE * 1.8, dw * 0.32, TILE * 0.22, 0.42);
           ctx.save();
           ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.hut, 0, 96, 96, 96, dx, dy, dw, dh);
+          ctx.drawImage(opt.px.hut, 0, 0, 96, 96, dx, dy, dw, dh);   /* hut.png — одиночный кадр 96×96 (не лист!) */
           ctx.restore();
           // тёплое свечение окна/двери ночью
           if (opt.night) {
