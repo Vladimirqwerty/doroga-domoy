@@ -6218,13 +6218,13 @@
   function load() {
     let data;
     try { data = JSON.parse(localStorage.getItem(SAVE_KEY)); } catch (e) { return false; }
-    if (!data || (data.v !== 1 && data.v !== 2 && data.v !== 3 && data.v !== 4 && data.v !== 5 && data.v !== 6 && data.v !== 7 && data.v !== 8 && data.v !== 9 && data.v !== 10 && data.v !== 11 && data.v !== 12)) return false;
-    // мир вырос с 64 до 72 — сдвигаем старые координаты к новому центру
-    const shift = data.v >= 3 ? 0 : (WORLD_W - 64) / 2;
+    /* ЛЕГАСИ-СЕЙВЫ УДАЛЕНЫ (2026-12-29): принимаем только текущий формат v12.
+       Старый сейв → новая игра с пролога. Никаких миграций v1..v11 — источник багов (NaN, потерянная хижина). */
+    if (!data || data.v !== 12) return false;
     state.seed = data.seed || state.seed;
     /* р1.20: сектор Акта 1 — мир генерируется по своему сиду; campaign нужен generateWorld'у */
     state.campaign = data.campaign || {};
-    /* Э5: пороги репутации живут в кампании; миграция v11 — пустой набор */
+    /* Э5: пороги репутации живут в кампании */
     if (!state.campaign.repTiers) state.campaign.repTiers = {};
     if (state.campaign.sector === 'act1' && state.campaign.act1Seed) state.seed = state.campaign.act1Seed;
     generateWorld(state.seed);
@@ -6245,18 +6245,16 @@
     state.lootN = data.lootN || 0;
     state.skills = data.skills || { combat: 0, survival: 0, tech: 0 };   // R2
     state.sp = data.sp || 0;   // R2
-    if (data.v < 7) state.sp = Math.max(0, (data.level || 1) - 1);   // R2: миграция — считаем, что очки копились с 1 уровня
-    state.gold = data.gold || 0;   // R3: миграция v7→v8 — монет ещё не было, золото с нуля
+    state.gold = data.gold || 0;   // R3
     /* Э5: репутация и дневной лимит передач; у v11 их нет — дефолты */
     state.rep = { camp: (data.rep && data.rep.camp) || 0 };
     state.campDeliver = data.campDeliver || { day: state.day, n: 0 };
     if (state.campDeliver.day !== state.day) state.campDeliver = { day: state.day, n: 0 };
     state.campAlly = null;   // Э5: союзник — транзиент, старый объект не должен протечь в загруженную сессию
     state.buyN = data.buyN || 0;   // R3: без него повторная покупка даст дубликат id талисмана
-    /* этап1/5: RPG-поля кампании; миграция v<9 — ретроактивные очки черт, как sp-миграция v<7 */
+    /* этап1/5: RPG-поля кампании */
     state.traits = data.traits || { STR: 1, PER: 1, END: 1, CHA: 1, INT: 1 };
     state.tp = data.tp || 0;
-    if (data.v < 9) state.tp = Math.max(0, (data.level || 1) - 1);
     state.perks = data.perks || {};
     state.npcs = data.npcs || [];
     state.patients = data.patients || [];   // Э4: пациенты медпункта
@@ -6264,13 +6262,7 @@
     state.campSaved = data.campSaved || [];   // Э4: отправленные в котельную
     state.lab = data.lab || { virus: 0, vaccine: 0 };   // Э4: лаборатория
     /* р1.20: campaign уже присвоен выше (до generateWorld — мир зависит от сектора) */
-    if (data.v < 10) {
-      // старые сейвы (уже песочница): пролог не навязываем, дефолты кампании
-      state.campaign.stability = state.campaign.stability != null ? state.campaign.stability : 50;
-      state.campaign.lazarus = state.campaign.lazarus || null;
-      state.campaign.prologue = null;
-    }
-    if (!state.campaign.act1) state.meet = null;   // р1.11: точка встречи/костёр — только с Актом 1 (чистка старых сейфов)
+    if (!state.campaign.act1) state.meet = null;   // р1.11: точка встречи/костёр — только с Актом 1
     state.props = (data.props || []).map(p => ({ id: p.id, x: p.x, y: p.y, kind: p.kind, used: !!p.used }));
     if (prologueActive() && state.campaign.prologue.scene === 1) state.campaign.prologue.scene = 0;   // р1.2: сцена 1 слита с поездкой
     if (prologueActive()) document.body.classList.add('in-prologue');   // р1.33: кнопки скрыты и после загрузки
@@ -6278,33 +6270,31 @@
     if (!prologueActive() && state.campaign.lazarus === 'left') {
       const c = carPos(); addDecal(c.x, c.y, 26, '#5a2a22');   // пятно на месте аварии персистентно по флагу
     }
-    if (data.v < 5) {
-      // старые сейвы: точку встречи восстанавливаем детерминированно
-      if (state.radio && !state.meet) state.meet = pickMeetCell();
-    }
     state.notes = [];
     if (data.player) {
-      player.x = data.player.x + shift * TILE; player.y = data.player.y + shift * TILE;
+      player.x = data.player.x; player.y = data.player.y;
       player.hp = data.player.hp; player.food = data.player.food;
       if (data.player.maxHp) player.maxHp = data.player.maxHp;
     }
     state.structs = []; state.occ.clear();
     for (const s of data.structs || []) {
       if (!ITEMS[s.t]) continue;
-      const ns = addStruct(s.t, s.x + shift, s.y + shift, 1);
+      const ns = addStruct(s.t, s.x, s.y, 1);
       ns.hp = s.hp; ns.energy = s.e || 0;
     }
-    /* ГФ9: гарантия базы — если Акт 1, а хижины нет (снесена зомби/потерялась в сейве) —
+    /* ГФ9: гарантия базы — если Акт 1 (сектор или legacy-флаг act1), а хижины нет (снесена зомби/потерялась в сейве) —
        восстанавливаем сруб 3×3 в центре, иначе база пустая навсегда (структуры затираются при load) */
-    if (state.campaign && state.campaign.sector === 'act1' && !state.structs.some(s => s.type === 'hut')) {
+    if (state.campaign && (state.campaign.sector === 'act1' || state.campaign.act1) && !state.structs.some(s => s.type === 'hut')) {
       addStruct('hut', CX, CY, 1);
       for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
         if ((!dx && !dy) || structAt(CX + dx, CY + dy)) continue;
         addStruct('hut_part', CX + dx, CY + dy, 1);
       }
       state.campaign.hut = { cx: CX, cy: CY };
+      state.campaign.sector = 'act1';
     }
-    /* р1.44: миграция — у медпунктов из старых сейвов (1×1) появились блокираторы 2×2 */    for (const mp of state.structs.filter(s => s.type === 'medpost')) {
+    /* р1.44: у медпункта 2×2 блокираторы пересоздаются при загрузке (в сейве только якорь) */
+    for (const mp of state.structs.filter(s => s.type === 'medpost')) {
       for (const [dx, dy] of [[1, 0], [0, 1], [1, 1]]) {
         const nx = mp.x + dx, ny = mp.y + dy;
         if (!structAt(nx, ny)) {
@@ -6313,26 +6303,17 @@
         }
       }
     }
-    /* р1.19а → р1.20: миграция — старый квест с хижиной на карте пролога отменяется,
-       триггер реплики перезапустится; в секторе act1 ничего не трогаем */
-    if (state.campaign && state.campaign.sector !== 'act1') {
-      const old = state.structs.find(s => s.type === 'hut');
-      if (old) removeStruct(old);
-      delete state.campaign.hut; delete state.campaign.hutQuest;
-      state.campaign.hutT = 0; state.campaign.hutGot = 0;
-    }
     if (data.piles) {
       for (const p of data.piles) {
-        const ex = state.piles.find(q => q.x === p.x + shift && q.y === p.y + shift && q.t === p.t);
+        const ex = state.piles.find(q => q.x === p.x && q.y === p.y && q.t === p.t);
         if (ex) {
           ex.hp = p.hp;
-          // в старых версиях d хранилось как абсолютное время — просто обнуляем
-          ex.dead = data.v >= 3 ? (p.d ? state.t + p.d : 0) : 0;
+          ex.dead = p.d ? state.t + p.d : 0;
         }
       }
     }
     // записки: восстанавливаем их места, добираем новые (например, если сменился день)
-    if (data.v >= 4 && data.notes) {
+    if (data.notes) {
       for (const n of data.notes) {
         if (!noteDef(n.id) || state.found[n.id]) continue;
         if (state.notes.some(q => q.id === n.id)) continue;
