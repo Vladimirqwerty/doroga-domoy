@@ -1059,6 +1059,25 @@ case 'hut': {
         break;
       }
       case 'lab': {   /* Э4: стол с колбами, вытяжка, тёплый свет */
+        /* ГФ10: пиксельная лаборатория — lab-bench + test-tubes (pixor-lab, clean), lab.png 48×72.
+           Фолбэк — процедурный стол ниже. Пульс бирюзового света у пробирок сохранён. */
+        const pxLab = pxOk(opt.px && opt.px.lab);
+        if (pxLab) {
+          const k = TILE / 32;
+          const dw = 48 * k, dh = 72 * k;
+          const dx = x + TILE * 0.5 - dw / 2, dy = y + TILE * 0.95 - dh;   // низ на уровне земли
+          softShadow(ctx, x + TILE * 0.5, y + TILE * 0.95, dw * 0.4, TILE * 0.18, 0.3);
+          ctx.save();
+          ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(opt.px.lab, 0, 0, 48, 72, dx, dy, dw, dh);
+          ctx.restore();
+          // пульс бирюзового света у пробирок (где химия «работает»)
+          const pulse = (Math.sin(t * 2.4) + 1) / 2;
+          const tx = dx + dw * 0.35, ty = dy + dh * 0.18;
+          ell(ctx, tx, ty, 3 + pulse * 2, 3 + pulse * 2, 'rgba(126,224,208,' + (0.25 + pulse * 0.35).toFixed(3) + ')');
+          ell(ctx, tx, ty, 1.6, 1.6, '#9ff0e2');
+          break;
+        }
         softShadow(ctx, x + TILE * 0.55, y + TILE * 0.92, TILE * 0.44, TILE * 0.2, 0.3);
         rect(ctx, x + TILE * 0.08, y + TILE * 0.42, TILE * 0.84, TILE * 0.4, '#3c4a52');
         rect(ctx, x + TILE * 0.08, y + TILE * 0.82, TILE * 0.84, D, '#2b363d');
@@ -1852,8 +1871,13 @@ case 'hut': {
     const lean = (type === 'runner' ? 0.22 : type === 'brute' ? -0.08 : 0.1) + lunge * 0.38;   // V: выпад наклоняет вперёд
 
     /* ГФ8.14: пиксельные заражённые/рейдеры — листы формата героя (кроп тела как у героя, S=2×scale).
+       ГФ10: walker/runner имеют по 2 доп. облика (hue-shift листы zWalker2/3, zRunner2/3) —
+       вариант выбирается на спавне (z.v), детерминирован до конца жизни зомби.
        Эффекты сохранены: наклон/выпад поворотом, squash трансформом, flash красным оверлеем, труп крутит вызывающий. */
-    const zsheet = o.px && ({ walker: o.px.zWalker, runner: o.px.zRunner, brute: o.px.zBrute, spitter: o.px.zSpitter, tank: o.px.zTank, raider: o.px.zRaider })[type];
+    const ZVAR = { walker: ['zWalker', 'zWalker2', 'zWalker3'], runner: ['zRunner', 'zRunner2', 'zRunner3'] };
+    const zvNames = ZVAR[type];
+    const zsheet = zvNames ? (o.px && o.px[zvNames[(o.variant || 0) % zvNames.length]])
+      : (o.px && ({ brute: o.px.zBrute, spitter: o.px.zSpitter, tank: o.px.zTank, raider: o.px.zRaider })[type]);
     if (pxOk(zsheet)) {
       const face = o.face || 0;
       const sn = Math.sin(face), cs = Math.cos(face);

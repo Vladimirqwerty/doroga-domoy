@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v46';
+const CACHE = 'zs-v47';
 const ASSETS = [
   './',
   './index.html',
@@ -25,6 +25,7 @@ const ASSETS = [
   './img/px/world/crate.png', './img/px/world/medbox.png', './img/px/world/rubble.png', './img/px/world/wreckpile.png',   // ГФ8.15: ресурсы (наши попиксельные спрайты)
   './img/px/world/rock1.png', './img/px/world/rock2.png', './img/px/world/rock3.png',
   './img/px/world/hut.png', './img/px/world/medpost.png',   // ГФ9: пиксельные дома
+  './img/px/world/lab.png', './img/px/zombie_walker2.png', './img/px/zombie_walker3.png', './img/px/zombie_runner2.png', './img/px/zombie_runner3.png',   // GF10
   './img/px/loot_axe.png', './img/px/loot_club.png', './img/px/loot_machete.png', './img/px/loot_medkit.png',   // ГФ8.17: спрайты лута (craftpix даунскейл)
   './img/px/loot_pistol.png', './img/px/loot_rifle.png', './img/px/loot_vest.png', './img/px/loot_trinket.png',
   './sfx/engine.mp3',

@@ -2365,7 +2365,7 @@
       moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png',
       crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png',
       rock1: 'img/px/world/rock1.png', rock2: 'img/px/world/rock2.png', rock3: 'img/px/world/rock3.png',
-      hut: 'img/px/world/hut.png', medpost: 'img/px/world/medpost.png' };   /* ГФ9: пиксельные дома */
+      hut: 'img/px/world/hut.png', medpost: 'img/px/world/medpost.png', lab: 'img/px/world/lab.png' };   /* ГФ9/ГФ10: пиксельные дома и лаборатория */
     /* ГФ8.17: спрайты лута на земле (craftpix даунскейл + свои) */
     const LOOTSPR = {
       lootAxe: 'img/px/loot_axe.png', lootClub: 'img/px/loot_club.png', lootMachete: 'img/px/loot_machete.png',
@@ -2381,7 +2381,9 @@
     const NPCS = {
       krosh: 'img/px/krosh.png',
       zWalker: 'img/px/zombie_walker.png', zRunner: 'img/px/zombie_runner.png', zBrute: 'img/px/zombie_brute.png',
-      zSpitter: 'img/px/zombie_spitter.png', zTank: 'img/px/zombie_tank.png', zRaider: 'img/px/zombie_raider.png'
+      zSpitter: 'img/px/zombie_spitter.png', zTank: 'img/px/zombie_tank.png', zRaider: 'img/px/zombie_raider.png',
+      zWalker2: 'img/px/zombie_walker2.png', zWalker3: 'img/px/zombie_walker3.png',
+      zRunner2: 'img/px/zombie_runner2.png', zRunner3: 'img/px/zombie_runner3.png'   /* ГФ10: варианты облика */
     };
     const queue = [];
     for (const k in HOUSE) queue.push([k, HOUSE[k], 1]);
@@ -3378,7 +3380,8 @@
       x, y, r: def.r, type, hp: def.hp * dayMul, maxHp: def.hp * dayMul,
       spd: def.spd * spdMul, dmg: def.dmg, atkCd: rnd(0, 1), flash: 0, face: 0,
       squashT: 0, hitDir: 0, lungeT: 0,   // V: реакция на попадание, выпад
-      blockedT: 0, bob: rnd(0, 6), wander: rnd(0, 6.28), raider: def.raider ? 1 : 0
+      blockedT: 0, bob: rnd(0, 6), wander: rnd(0, 6.28), raider: def.raider ? 1 : 0,
+      v: Math.floor(rnd(0, 3))   /* ГФ10: вариант облика walker/runner (0..2) */
     };
     state.zombies.push(z);
     return z;   // отладочным хукам и спавнеру удобнее знать, кого создали
@@ -4942,6 +4945,7 @@
       hitDir: z.hitDir,        // V: микросдвиг от удара
       lunge: Math.max(0, z.lungeT) / 0.15,   // V: выпад
       hp: clamp(z.hp / z.maxHp, 0, 1),
+      variant: z.v,            // ГФ10: вариант облика walker/runner
       px: PX                   // ГФ8.14: пиксельные листы заражённых
     });
     // орёл подсвечивал врагов — питомцы убраны (2026-12-15)
