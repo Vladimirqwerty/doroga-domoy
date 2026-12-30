@@ -3567,7 +3567,8 @@
           // упёрлись — ломаем преграду
           if (z.blockedT > 0.45) {
             const s = z.blockedBy;
-            if (s && s.type !== 'car_wreck') {   // р1.9: остов не грызётся — хаб кампании несокрушим
+            /* ГФ12: остов И хижина несокрушимы — дом кампании не сносится зомби (юзер лишился базы) */
+            if (s && s.type !== 'car_wreck' && s.type !== 'hut' && s.type !== 'hut_part') {
               z.atkCd -= dt;
               if (z.atkCd <= 0) {
                 z.atkCd = Z_TYPES[z.type].cd;
@@ -5613,6 +5614,15 @@
       ctx.strokeStyle = 'rgba(240,192,90,0.35)'; ctx.lineWidth = 1;
       ctx.beginPath(); ctx.arc(tx, ty, 4.6 + Math.sin(state.t * 2.5 + tr.cx) * 1.2, 0, 6.2832); ctx.stroke();
     }
+    /* ГФ12: база (хижина) — золотой маркер-домик на миникарте, всегда виден */
+    if (state.campaign && (state.campaign.act1 || state.campaign.sector === 'act1')) {
+      const bp = basePos();
+      const bx = x0 + (bp.x / TILE) * sc, by = y0 + (bp.y / TILE) * sc;
+      ctx.fillStyle = '#ffd27a';
+      ctx.fillRect(bx - 2.6, by - 2.6, 5.2, 5.2);
+      ctx.strokeStyle = 'rgba(255,210,122,0.55)'; ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.arc(bx, by, 6.2 + Math.sin(state.t * 2.6) * 1.4, 0, 6.2832); ctx.stroke();
+    }
     // игрок — стрелка по направлению взгляда
     const px = x0 + (player.x / TILE) * sc, py = y0 + (player.y / TILE) * sc;
     ctx.save();
@@ -5728,6 +5738,33 @@
     ART.drawMotes(ctx, W, H, state.t, isNight(), Math.random);
     drawGrain(night);   // V: плёночное зерно
     drawPrologueFx(ctx);   // этап2: полоса торможения / чёрный fade
+    /* ГФ12: стрелка к хижине — если база за экраном (Акт 1) */
+    if (state.started && !prologueActive() && state.campaign && (state.campaign.act1 || state.campaign.sector === 'act1') && !state.over) {
+      const bp = basePos();
+      const zz = z * BASE_Z, ax = player.x - cam.x, ay = player.y - cam.y;
+      const sx = zz * (bp.x - cam.x) + (1 - zz) * ax, sy = zz * (bp.y - cam.y) + (1 - zz) * ay;
+      const M = 52;
+      if (sx < M || sx > W - M || sy < M || sy > H - M) {
+        const cxp = W / 2, cyp = H / 2;
+        const ang = Math.atan2(sy - cyp, sx - cxp);
+        const hw = W / 2 - M, hh = H / 2 - M;
+        const tt = Math.min(hw / Math.max(1e-6, Math.abs(Math.cos(ang))), hh / Math.max(1e-6, Math.abs(Math.sin(ang))));
+        const ex = cxp + Math.cos(ang) * tt, ey = cyp + Math.sin(ang) * tt;
+        const distC = Math.round(Math.hypot(bp.x - player.x, bp.y - player.y) / TILE);
+        ctx.save();
+        ctx.translate(ex, ey); ctx.rotate(ang);
+        ctx.fillStyle = 'rgba(18,12,6,0.82)';
+        ART.roundRect(ctx, -30, -13, 60, 26, 9); ctx.fill();
+        ctx.strokeStyle = 'rgba(201,168,106,0.6)'; ctx.lineWidth = 1.2; ctx.stroke();
+        ctx.fillStyle = '#ffd27a';
+        ctx.beginPath(); ctx.moveTo(20, 0); ctx.lineTo(9, -7); ctx.lineTo(9, 7); ctx.closePath(); ctx.fill();
+        ctx.restore();
+        ctx.fillStyle = '#ffd27a';
+        ctx.font = 'bold 11px system-ui'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText('🏠 ' + distC, ex, ey);
+        ctx.textBaseline = 'alphabetic';
+      }
+    }
     drawMinimap();
   }
 
