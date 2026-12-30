@@ -4724,6 +4724,17 @@
     if (traderAtCell(cx, cy)) return false;   // R3: на месте торговца строить нельзя
     for (const r of state.rocks) if (r.x === cx && r.y === cy) return false;
     if (!cellInRange(cx, cy)) return false;
+    /* ГФ16b (юзер): постройки не примыкают друг к другу — между любыми двумя всегда проход ≥1 клетка.
+       Призрак краснеет сразу (canPlace — единая точка). Хижина 3×3 покрыта hut_part-клетками. */
+    if (ITEMS[type] && ITEMS[type].solid) {
+      const cells = type === 'medpost' ? [[0, 0], [1, 0], [0, 1], [1, 1]] : [[0, 0]];
+      for (const [dx, dy] of cells) {
+        for (let oy = -1; oy <= 1; oy++) for (let ox = -1; ox <= 1; ox++) {
+          const s2 = structAt(cx + dx + ox, cy + dy + oy);
+          if (s2 && ITEMS[s2.type] && ITEMS[s2.type].solid) return false;
+        }
+      }
+    }
     if (!hasStation(type)) return false;
     return canAfford(buildCost(type));
   }
@@ -4746,17 +4757,7 @@
         if (busy) { toast('🏥 Нужны 2×2 свободные клетки — дом больше одной клетки'); return false; }
         if (!cellInRange(nx, ny)) { toast('🏥 Дальняя часть дома слишком далеко — подойди ближе'); return false; }
       }
-      /* ГФ16 (юзер): между постройками всегда остаётся проход — медпункт нельзя ставить
-         ВПЛОТНУЮ к хижине (никакая клетка постройки не примыкает к 3×3 footprint хижины). */
-      const hutS = state.structs.find(s => s.type === 'hut');
-      if (hutS) {
-        let touching = false;
-        for (let dy = 0; dy < 2 && !touching; dy++) for (let dx = 0; dx < 2 && !touching; dx++) {
-          const nx = cx + dx, ny = cy + dy;
-          if (nx >= hutS.x - 1 && nx <= hutS.x + 3 && ny >= hutS.y - 1 && ny <= hutS.y + 3) touching = true;
-        }
-        if (touching) { toast('🏥 Оставь проход к дому — построй на клетку дальше от хижины'); return false; }
-      }
+      /* ГФ16b: правило прохода перенесено в canPlace (призрак краснеет сразу) */
     }
     /* Э5: торговый пост — нужна Харизма ≥ 2: с торговцами надо уметь договариваться */
     if (type === 'trade_post' && ((state.traits && state.traits.CHA) || 1) < 2) {
