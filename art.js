@@ -1538,7 +1538,7 @@ case 'hut': {
     const opt = o || {};
     /* ГФ8.16: одиночные валуны (CraftPix rocks no_shadow, тень выпечена) — детерминированный выбор.
        Старый кроп px.rocks — фолбэк, затем процедурный. */
-    const boulders = [opt.px && opt.px.rock1, opt.px && opt.px.rock2, opt.px && opt.px.rock3].filter(pxOk);
+    const boulders = [opt.px && opt.px.rock1, opt.px && opt.px.rock2, opt.px && opt.px.rock3, opt.px && opt.px.rock4, opt.px && opt.px.rock5].filter(pxOk);   /* ГФ11: 5 валунов */
     if (boulders.length) {
       const im = boulders[Math.abs(Math.round(x * 0.13 + y * 0.29)) % boulders.length];
       ctx.save();

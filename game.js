@@ -2365,6 +2365,7 @@
       moss1: 'img/px/world/moss1.png', moss2: 'img/px/world/moss2.png', trees: 'img/px/world/trees.png',
       crate: 'img/px/world/crate.png', medbox: 'img/px/world/medbox.png', rubble: 'img/px/world/rubble.png', wreckPile: 'img/px/world/wreckpile.png',
       rock1: 'img/px/world/rock1.png', rock2: 'img/px/world/rock2.png', rock3: 'img/px/world/rock3.png',
+      rock4: 'img/px/world/rock4.png', rock5: 'img/px/world/rock5.png',
       hut: 'img/px/world/hut.png', medpost: 'img/px/world/medpost.png', lab: 'img/px/world/lab.png' };   /* ГФ9/ГФ10: пиксельные дома и лаборатория */
     /* ГФ8.17: спрайты лута на земле (craftpix даунскейл + свои) */
     const LOOTSPR = {
@@ -5718,8 +5719,8 @@
     for (const k in RES) {
       const el = document.createElement(k === 'food' ? 'button' : 'div');
       el.className = 'res' + (k === 'food' ? ' clickable' : ''); el.id = 'res-' + k;
-      /* Э5: золото рисуется монетой (icons/gold.png), остальное — эмодзи каталога */
-      const icon = k === 'gold' ? '<img class="gi" src="icons/gold.png" alt="🪙">' : RES[k].i;
+      /* Э5: золото рисуется монетой (icons/gold.png); ГФ11: остальные — пиксельные иконки icons/res-*.png */
+      const icon = '<img class="gi gi-res" src="icons/res-' + k + '.png" alt="' + RES[k].i + '" title="' + RES[k].n + '">';
       el.innerHTML = icon + ' <span>' + RES[k].n + '</span> <b>0</b>';
       if (k === 'food') { el.title = 'Нажми, чтобы съесть'; el.onclick = () => eatFood(); }
       if (k === 'gold') { el.title = 'Монеты — трать у торговцев'; el.classList.add('gold'); }   // R3: не кликабельный
