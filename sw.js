@@ -1,6 +1,6 @@
 /* Офлайн-обвязка PWA: кэшируем оболочку игры.
    Стратегия — network-first: онлайн всегда свежая версия, офлайн работает из кэша. */
-const CACHE = 'zs-v49';
+const CACHE = 'zs-v50';
 const ASSETS = [
   './',
   './index.html',
@@ -30,6 +30,7 @@ const ASSETS = [
   './img/px/world/lab.png', './img/px/zombie_walker2.png', './img/px/zombie_walker3.png', './img/px/zombie_runner2.png', './img/px/zombie_runner3.png',   // GF10
   './img/px/loot_axe.png', './img/px/loot_club.png', './img/px/loot_machete.png', './img/px/loot_medkit.png',   // ГФ8.17: спрайты лута (craftpix даунскейл)
   './img/px/loot_pistol.png', './img/px/loot_rifle.png', './img/px/loot_vest.png', './img/px/loot_trinket.png',
+  './img/px/survivor.png', './img/px/trader.png',   // ГФ12: пиксельные дикие/спасённые/торговец
   './sfx/engine.mp3',
   './sfx/rain.mp3',
   './sfx/crash.mp3',

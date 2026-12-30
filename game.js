@@ -1971,9 +1971,10 @@
   }
   function drawNpcSprite(n, x, y) {
     const def = NPC_DATA[n.id] || NPC_DATA.lazar;
-    /* ГФ8.14: Крош и Лазарев — пиксельные (krosh.png / lazarus_walk.png), прочие — процедурный фолбэк */
-    const sheet = n.id === 'krosh' ? PX.krosh : PX.lazWalk;
-    if (sheet && sheet.ok && (n.id === 'krosh' || n.id === 'lazar')) {
+    /* ГФ8.14: Крош и Лазарев — пиксельные (krosh.png / lazarus_walk.png), прочие — процедурный фолбэк.
+       ГФ12: спасённые survN — пиксельный survivor.png */
+    const sheet = n.id === 'krosh' ? PX.krosh : (n.id === 'lazar' ? PX.lazWalk : (String(n.id).startsWith('surv') ? PX.surv : null));
+    if (sheet && sheet.ok && (n.id === 'krosh' || n.id === 'lazar' || String(n.id).startsWith('surv'))) {
       const fr = Math.floor(state.t * (n.job ? 1.1 : 0.4)) % 6;
       const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;   // кроп тела — как у героя
       ART.softShadow(ctx, x, y + 2, 13, 4, 0.28);
@@ -2368,7 +2369,8 @@
       rock4: 'img/px/world/rock4.png', rock5: 'img/px/world/rock5.png',
       hut: 'img/px/world/hut.png', medpost: 'img/px/world/medpost.png', lab: 'img/px/world/lab.png',   /* ГФ9/ГФ10: пиксельные дома и лаборатория */
       mForge: 'img/px/world/machine-forge.png', mRecycler: 'img/px/world/machine-recycler.png', mPowerst: 'img/px/world/machine-power_st.png',
-      mBattery: 'img/px/world/machine-battery.png', mTurret: 'img/px/world/machine-turret.png' };   /* ГФ11: пиксельные станки */
+      mBattery: 'img/px/world/machine-battery.png', mTurret: 'img/px/world/machine-turret.png',   /* ГФ11: пиксельные станки */
+      surv: 'img/px/survivor.png', trader: 'img/px/trader.png' };   /* ГФ12: пиксельные люди — дикие/спасённые и торговец */
     /* ГФ8.17: спрайты лута на земле (craftpix даунскейл + свои) */
     const LOOTSPR = {
       lootAxe: 'img/px/loot_axe.png', lootClub: 'img/px/loot_club.png', lootMachete: 'img/px/loot_machete.png',
@@ -5063,11 +5065,24 @@
 
   /* Э4: дикий — человек, скорчившийся от боли; 🟢 стадия 1, ➕ стабилизирован */
   function drawWildSprite(w, x, y) {
-    ART.drawHuman(ctx, x, y, {
-      phase: state.t * 0.25, face: w.face || 0,
-      colors: { skin: '#d9c3a4', jacket: '#7a8a6a', pants: '#4a4034', hair: '#2a2018' },
-      scale: 0.9
-    });
+    /* ГФ12: дикие выжившие — пиксельный лист survivor.png (кроп героя, S=2), статус-эмодзи сохранён */
+    const sv = PX.surv;
+    if (sv && sv.ok) {
+      const fr = Math.floor(state.t * 0.9 + w.ph) % 6;
+      const sn = Math.sin(w.face || 0), cs = Math.cos(w.face || 0);
+      const row = Math.abs(sn) >= Math.abs(cs) ? (sn > 0 ? 0 : 3) : (cs > 0 ? 2 : 1);
+      const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;
+      ART.softShadow(ctx, x, y + 2, 13, 4, 0.28);
+      ctx.save(); ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(sv, fr * 64 + BX, row * 64 + BY, BW, BH, x - (BW * S) / 2, y - BH * S + 6, BW * S, BH * S);
+      ctx.restore();
+    } else {
+      ART.drawHuman(ctx, x, y, {
+        phase: state.t * 0.25, face: w.face || 0,
+        colors: { skin: '#d9c3a4', jacket: '#7a8a6a', pants: '#4a4034', hair: '#2a2018' },
+        scale: 0.9
+      });
+    }
     ctx.font = 'bold 11px system-ui';
     ctx.textAlign = 'center';
     ctx.fillText(w.st === 'st1' ? '🟢' : (w.st === 'escort' ? '➕' : '🏥'), x, y - 36);
@@ -5115,12 +5130,23 @@
       if (T && (T.hidden || T.dead)) continue;
       const fx = tr.x - cam.x, fy = tr.y - cam.y;
       if (fx < -60 || fx > W + 60 || fy < -60 || fy > H + 60) continue;
-      ART.drawHuman(ctx, tr.x, tr.y, {
-        phase: state.t * 0.6,
-        face: Math.sin(state.t * 0.7 + tr.cx * 1.7) * 0.6,
-        colors: { skin: '#e8d3b4', jacket: tr.def.jacket, pants: '#33404f', hair: '#3a2a1e' },
-        scale: 1
-      });
+      /* ГФ12: лагерный торговец — пиксельный trader.png */
+      const tsh = PX.trader;
+      if (tsh && tsh.ok) {
+        const fr = Math.floor(state.t * 0.8) % 6;
+        const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;
+        ART.softShadow(ctx, tr.x, tr.y + 2, 13, 4, 0.28);
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(tsh, fr * 64 + BX, 20, BW, BH, tr.x - (BW * S) / 2, tr.y - BH * S + 6, BW * S, BH * S);
+        ctx.restore();
+      } else {
+        ART.drawHuman(ctx, tr.x, tr.y, {
+          phase: state.t * 0.6,
+          face: Math.sin(state.t * 0.7 + tr.cx * 1.7) * 0.6,
+          colors: { skin: '#e8d3b4', jacket: tr.def.jacket, pants: '#33404f', hair: '#3a2a1e' },
+          scale: 1
+        });
+      }
       ART.ell(ctx, tr.x + 11, tr.y + 3, 5, 6, '#6b4f34');   // мешок с товаром
       ART.ell(ctx, tr.x + 11, tr.y - 1, 2.4, 2.4, '#f0c05a');
       if (T && T.hp < T.maxHp) {
@@ -5135,24 +5161,46 @@
       if (!pos) continue;
       const fx = pos.x - cam.x, fy = pos.y - cam.y;
       if (fx < -60 || fx > W + 60 || fy < -60 || fy > H + 60) continue;
-      ART.drawHuman(ctx, pos.x, pos.y, {
-        phase: state.t * 0.4,
-        face: Math.sin(state.t * 0.5 + i) * 0.5,
-        colors: { skin: '#d9c3a4', jacket: '#7a8a6a', pants: '#4a4034', hair: '#2a2018' },
-        scale: 1
-      });
+      /* ГФ12: спасённые в лагере — пиксельный survivor.png */
+      const sv = PX.surv;
+      if (sv && sv.ok) {
+        const fr = Math.floor(state.t * 0.5 + i) % 6;
+        const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;
+        ART.softShadow(ctx, pos.x, pos.y + 2, 13, 4, 0.28);
+        ctx.save(); ctx.imageSmoothingEnabled = false;
+        ctx.drawImage(sv, fr * 64 + BX, 20, BW, BH, pos.x - (BW * S) / 2, pos.y - BH * S + 6, BW * S, BH * S);
+        ctx.restore();
+      } else {
+        ART.drawHuman(ctx, pos.x, pos.y, {
+          phase: state.t * 0.4,
+          face: Math.sin(state.t * 0.5 + i) * 0.5,
+          colors: { skin: '#d9c3a4', jacket: '#7a8a6a', pants: '#4a4034', hair: '#2a2018' },
+          scale: 1
+        });
+      }
     }
     /* Э5: союзник лагеря (реп 100) — камуфляж, лицом к зомби, полоска HP при уроне */
     const Al = state.campAlly;
     if (Al) {
       const fx = Al.x - cam.x, fy = Al.y - cam.y;
       if (fx > -60 && fx < W + 60 && fy > -60 && fy < H + 60) {
-        ART.drawHuman(ctx, Al.x, Al.y, {
-          phase: state.t * 0.5,
-          face: -Math.PI / 2,
-          colors: { skin: '#c8b190', jacket: '#5a6b50', pants: '#3a4034', hair: '#241a12' },
-          scale: 1
-        });
+        /* ГФ12: союзник — пиксельный survivor.png */
+        const svA = PX.surv;
+        if (svA && svA.ok) {
+          const fr = Math.floor(state.t * 0.7) % 6;
+          const S = 2, BX = 24, BY = 20, BW = 16, BH = 26;
+          ART.softShadow(ctx, Al.x, Al.y + 2, 13, 4, 0.28);
+          ctx.save(); ctx.imageSmoothingEnabled = false;
+          ctx.drawImage(svA, fr * 64 + BX, 64 + BY, BW, BH, Al.x - (BW * S) / 2, Al.y - BH * S + 6, BW * S, BH * S);   // row 1 — спина (лицом к зомби на север)
+          ctx.restore();
+        } else {
+          ART.drawHuman(ctx, Al.x, Al.y, {
+            phase: state.t * 0.5,
+            face: -Math.PI / 2,
+            colors: { skin: '#c8b190', jacket: '#5a6b50', pants: '#3a4034', hair: '#241a12' },
+            scale: 1
+          });
+        }
         if (Al.hp < Al.maxHp) {
           ctx.fillStyle = 'rgba(10,10,12,.7)'; ctx.fillRect(Al.x - 16, Al.y - 30, 32, 5);
           ctx.fillStyle = Al.hp < Al.maxHp * 0.35 ? '#e4635a' : '#8fd07a';
