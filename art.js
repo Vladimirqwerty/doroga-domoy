@@ -488,6 +488,21 @@
 
   /* ==================== ПОСТРОЙКИ ==================== */
   /* Каждая постройка рисуется как объёмный объект в своей клетке */
+  /* ГФ11: пиксельный станок (pixor-lab) — общий помощник для forge/recycler/power_st/battery/turret */
+  function machinePx(ctx, key, x, y, TILE, opt) {
+    const im = opt.px && opt.px[key];
+    if (!pxOk(im)) return null;
+    const k = TILE / 32;
+    const dw = 48 * k, dh = 64 * k;
+    const dx = x + TILE * 0.5 - dw / 2, dy = y + TILE * 0.92 - dh;
+    softShadow(ctx, x + TILE * 0.5, y + TILE * 0.92, dw * 0.36, TILE * 0.16, 0.3);
+    ctx.save();
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, 0, 0, 48, 64, dx, dy, dw, dh);
+    ctx.restore();
+    return { dx, dy, dw, dh };
+  }
+
   function drawStruct(ctx, type, x, y, TILE, opt) {
     const o = opt || {};
     const t = o.time || 0;
@@ -862,6 +877,15 @@ case 'hut': {
         break;
       }
       case 'battery': {
+        /* ГФ11: пиксельный станок (brain-jar) + индикатор заряда */
+        const mb = machinePx(ctx, 'mBattery', x, y, TILE, opt);
+        if (mb) {
+          const e = opt.energy != null ? opt.energy : 1;
+          const col = e > 0.5 ? '#7ee0d0' : e > 0.2 ? '#f0c05a' : '#e4635a';
+          const blink = (Math.sin(t * 3) + 1) / 2;
+          ell(ctx, mb.dx + mb.dw * 0.5, mb.dy + mb.dh * 0.25, 3 + blink * 1.6, 3 + blink * 1.6, col === '#7ee0d0' ? 'rgba(126,224,208,' + (0.3 + blink * 0.35).toFixed(3) + ')' : col === '#f0c05a' ? 'rgba(240,192,90,' + (0.3 + blink * 0.35).toFixed(3) + ')' : 'rgba(228,99,90,' + (0.35 + blink * 0.4).toFixed(3) + ')');
+          break;
+        }
         softShadow(ctx, x + TILE * 0.55, y + TILE * 0.9, TILE * 0.35, TILE * 0.2, 0.3);
         rect(ctx, x + TILE * 0.26, y + TILE * 0.16, TILE * 0.48, TILE * 0.68, '#2c3a42');
         rect(ctx, x + TILE * 0.26, y + TILE * 0.84, TILE * 0.48, D, '#1f2a31');
@@ -873,6 +897,20 @@ case 'hut': {
         break;
       }
       case 'turret': {
+        /* ГФ11: пиксельный станок (crystal-ball) + прицельная линия по aim */
+        const mt = machinePx(ctx, 'mTurret', x, y, TILE, opt);
+        if (mt) {
+          if (opt.aim != null) {
+            ctx.strokeStyle = 'rgba(228,99,90,0.4)'; ctx.lineWidth = 1.2;
+            ctx.setLineDash([4, 5]);
+            ctx.beginPath();
+            ctx.moveTo(x + TILE * 0.5, mt.dy + mt.dh * 0.35);
+            ctx.lineTo(x + TILE * 0.5 + Math.cos(opt.aim) * TILE * 1.9, mt.dy + mt.dh * 0.35 + Math.sin(opt.aim) * TILE * 1.9);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+          break;
+        }
         softShadow(ctx, x + TILE * 0.55, y + TILE * 0.9, TILE * 0.42, TILE * 0.22, 0.34);
         // основание
         rect(ctx, x + TILE * 0.18, y + TILE * 0.34, TILE * 0.64, TILE * 0.5, '#39424a');
@@ -1090,6 +1128,19 @@ case 'hut': {
         break;
       }
       case 'forge': {
+        /* ГФ11: пиксельный станок (alembic) + живое пламя при работе */
+        const mf = machinePx(ctx, 'mForge', x, y, TILE, opt);
+        if (mf) {
+          if (opt.fuel !== false) {
+            const fg = ctx.createRadialGradient(mf.dx + mf.dw * 0.5, mf.dy + mf.dh * 0.3, 1, mf.dx + mf.dw * 0.5, mf.dy + mf.dh * 0.3, TILE * 0.3);
+            fg.addColorStop(0, 'rgba(255,214,120,0.8)');
+            fg.addColorStop(0.5, 'rgba(255,120,40,0.45)');
+            fg.addColorStop(1, 'rgba(255,80,20,0)');
+            ctx.fillStyle = fg;
+            ctx.beginPath(); ctx.arc(mf.dx + mf.dw * 0.5, mf.dy + mf.dh * 0.3, TILE * 0.3, 0, 6.2832); ctx.fill();
+          }
+          break;
+        }
         softShadow(ctx, x + TILE * 0.55, y + TILE * 0.92, TILE * 0.44, TILE * 0.2, 0.32);
         rect(ctx, x + TILE * 0.1, y + TILE * 0.4, TILE * 0.8, TILE * 0.46, '#4a332b');
         rect(ctx, x + TILE * 0.1, y + TILE * 0.86, TILE * 0.8, D, '#33221c');
@@ -1106,6 +1157,14 @@ case 'hut': {
         break;
       }
       case 'recycler': {
+        /* ГФ11: пиксельный станок (mortar-pestle) + пульс выхода */
+        const mr = machinePx(ctx, 'mRecycler', x, y, TILE, opt);
+        if (mr) {
+          const pulse = (Math.sin(t * 2.4) + 1) / 2;
+          ell(ctx, mr.dx + mr.dw * 0.7, mr.dy + mr.dh * 0.4, 3.4 + pulse * 2, 3.4 + pulse * 2, 'rgba(126,224,208,' + (0.3 + pulse * 0.4).toFixed(3) + ')');
+          ell(ctx, mr.dx + mr.dw * 0.7, mr.dy + mr.dh * 0.4, 1.8, 1.8, '#9ff0e2');
+          break;
+        }
         softShadow(ctx, x + TILE * 0.55, y + TILE * 0.92, TILE * 0.44, TILE * 0.2, 0.3);
         // корпус станка
         rect(ctx, x + TILE * 0.12, y + TILE * 0.38, TILE * 0.76, TILE * 0.48, '#3c4a52');
@@ -1140,6 +1199,15 @@ case 'hut': {
         break;
       }
       case 'power_st': {
+        /* ГФ11: пиксельный станок (tesla-coil) + мигающие индикаторы */
+        const mp = machinePx(ctx, 'mPowerst', x, y, TILE, opt);
+        if (mp) {
+          const blink = (Math.sin(t * 3) + 1) / 2;
+          ell(ctx, mp.dx + mp.dw * 0.3, mp.dy + mp.dh * 0.22, 2.6 + blink * 1.4, 2.6 + blink * 1.4, 'rgba(126,224,208,' + (0.4 + blink * 0.4).toFixed(3) + ')');
+          ell(ctx, mp.dx + mp.dw * 0.5, mp.dy + mp.dh * 0.22, 2.2, 2.2, 'rgba(240,192,90,0.9)');
+          ell(ctx, mp.dx + mp.dw * 0.7, mp.dy + mp.dh * 0.22, 2.2, 2.2, 'rgba(228,99,90,0.85)');
+          break;
+        }
         softShadow(ctx, x + TILE * 0.55, y + TILE * 0.92, TILE * 0.44, TILE * 0.2, 0.3);
         rect(ctx, x + TILE * 0.12, y + TILE * 0.3, TILE * 0.76, TILE * 0.56, '#2f4249');
         rect(ctx, x + TILE * 0.12, y + TILE * 0.86, TILE * 0.76, D, '#1f2d33');
