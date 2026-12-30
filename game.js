@@ -4746,6 +4746,17 @@
         if (busy) { toast('🏥 Нужны 2×2 свободные клетки — дом больше одной клетки'); return false; }
         if (!cellInRange(nx, ny)) { toast('🏥 Дальняя часть дома слишком далеко — подойди ближе'); return false; }
       }
+      /* ГФ16 (юзер): между постройками всегда остаётся проход — медпункт нельзя ставить
+         ВПЛОТНУЮ к хижине (никакая клетка постройки не примыкает к 3×3 footprint хижины). */
+      const hutS = state.structs.find(s => s.type === 'hut');
+      if (hutS) {
+        let touching = false;
+        for (let dy = 0; dy < 2 && !touching; dy++) for (let dx = 0; dx < 2 && !touching; dx++) {
+          const nx = cx + dx, ny = cy + dy;
+          if (nx >= hutS.x - 1 && nx <= hutS.x + 3 && ny >= hutS.y - 1 && ny <= hutS.y + 3) touching = true;
+        }
+        if (touching) { toast('🏥 Оставь проход к дому — построй на клетку дальше от хижины'); return false; }
+      }
     }
     /* Э5: торговый пост — нужна Харизма ≥ 2: с торговцами надо уметь договариваться */
     if (type === 'trade_post' && ((state.traits && state.traits.CHA) || 1) < 2) {
@@ -5388,6 +5399,21 @@
     ctx.strokeStyle = ok ? 'rgba(126,224,129,0.9)' : 'rgba(230,99,90,0.9)';
     ctx.lineWidth = 2;
     ctx.strokeRect(cell.x * TILE + 1, cell.y * TILE + 1, TILE - 2, TILE - 2);
+    /* ГФ16: много-клеточные постройки — подсвечиваем ВСЕ занятые клетки (включая невидимые блокираторы) */
+    if (state.build && ok) {
+      const it = ITEMS[state.build.item];
+      const span = it && it.cat === 'builds' && (state.build.item === 'medpost') ? 2 : 0;
+      if (span > 1) {
+        for (let dy = 0; dy < span; dy++) for (let dx = 0; dx < span; dx++) {
+          if (!dx && !dy) continue;
+          const gx = (cell.x + dx) * TILE, gy = (cell.y + dy) * TILE;
+          ctx.fillStyle = 'rgba(126,224,129,0.18)';
+          ctx.fillRect(gx, gy, TILE, TILE);
+          ctx.strokeStyle = 'rgba(126,224,129,0.55)'; ctx.lineWidth = 1.5;
+          ctx.strokeRect(gx + 1.5, gy + 1.5, TILE - 3, TILE - 3);
+        }
+      }
+    }
   }
 
   /* V: чистая геометрия конуса — фонарик и прожектор */
