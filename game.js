@@ -3564,23 +3564,8 @@
           z.x = ox; z.y = oy;
         }
         if (!moved2) {
-          // упёрлись — ломаем преграду
-          if (z.blockedT > 0.45) {
-            const s = z.blockedBy;
-            /* ГФ12: остов И хижина несокрушимы — дом кампании не сносится зомби (юзер лишился базы) */
-            if (s && s.type !== 'car_wreck' && s.type !== 'hut' && s.type !== 'hut_part') {
-              z.atkCd -= dt;
-              if (z.atkCd <= 0) {
-                z.atkCd = Z_TYPES[z.type].cd;
-                s.hp -= z.dmg * 1.6;
-                addParts((s.x + 0.5) * TILE, (s.y + 0.5) * TILE, 3, '#c08a4e');
-                if (s.hp <= 0) {
-                  addParts((s.x + 0.5) * TILE, (s.y + 0.5) * TILE, 14, '#9c8259');
-                  removeStruct(s);
-                }
-              }
-            }
-          }
+          /* ГФ12c (юзер): зомби НЕ разрушают строения вообще — стены/машины/остовы/станки вечны.
+             Упёрлись — просто топчутся у преграды, урон не наносят. */
         } else z.blockedT = 0;
       } else z.blockedT = 0;
     }
