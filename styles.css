@@ -178,7 +178,7 @@ button{font-family:inherit;color:inherit;border:0;background:none;cursor:pointer
 .res b{font-weight:800}
 /* Э5: иконка монеты для золота — в HUD и в шапке торговли */
 .gi{width:1em;height:1em;vertical-align:-0.14em}
-  .gi-res{image-rendering:pixelated;width:1.15em;height:1.15em;vertical-align:-0.2em}   /* ГФ11: пиксельные иконки ресурсов */
+  .gi-res{width:1.7em;height:1.7em;vertical-align:-0.45em}   /* ГФ15: иконки как в контакт-листе — плавные, крупные */
 .trade-wallet{display:flex;align-items:center;gap:6px}
 .res.low{color:#e4635a}
 .res.low b{color:#e4635a}
