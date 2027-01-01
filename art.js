@@ -1532,11 +1532,11 @@ case 'hut': {
         break;
       }
       case 'crate': {
-        softShadow(ctx, x + 5, y + 6, 15, 7, 0.32);
-        /* ГФ8.15: пиксельный ящик (crate.png), фолбэк — процедурный */
+        softShadow(ctx, x + 6, y + 8, 21, 9, 0.32);
+        /* ГФ18a: ящик крупнее (читаемость издалека) */
         if (pxOk(opt.px && opt.px.crate)) {
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.crate, x - 14, y - 13, 28, 26);
+          ctx.drawImage(opt.px.crate, x - 20, y - 18, 40, 37);
           ctx.restore();
           break;
         }
@@ -1552,10 +1552,10 @@ case 'hut': {
         break;
       }
       case 'medbox': {   /* ГФ8.15: пиксельная аптечка (medbox.png) */
-        softShadow(ctx, x + 5, y + 6, 15, 7, 0.32);
+        softShadow(ctx, x + 7, y + 8, 21, 9, 0.32);
         if (pxOk(opt.px && opt.px.medbox)) {
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.medbox, x - 14, y - 12, 28, 22);
+          ctx.drawImage(opt.px.medbox, x - 19, y - 16, 38, 30);
           ctx.restore();
           break;
         }
@@ -1565,20 +1565,20 @@ case 'hut': {
         break;
       }
       case 'wreckPile': {   /* ГФ8.15: пиксельный хлам остова (wreckPile.png); без спрайта — rubble-фолбэк */
-        softShadow(ctx, x + 5, y + 6, 16, 7, 0.32);
+        softShadow(ctx, x + 7, y + 8, 22, 10, 0.32);
         if (pxOk(opt.px && opt.px.wreckPile)) {
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.wreckPile, x - 22, y - 15, 44, 30);
+          ctx.drawImage(opt.px.wreckPile, x - 30, y - 20, 60, 41);   /* ГФ18a: крупнее для читаемости */
           ctx.restore();
           break;
         }
       }
       default: {                          // rubble — куча обломков
-        softShadow(ctx, x + 3, y + 4, 16, 7, 0.3);
+        softShadow(ctx, x + 6, y + 6, 22, 9, 0.3);
         /* ГФ8.15: пиксельный лом (rubble.png), фолбэк — процедурный */
         if (pxOk(opt.px && opt.px.rubble)) {
           ctx.save(); ctx.imageSmoothingEnabled = false;
-          ctx.drawImage(opt.px.rubble, x - 20, y - 13, 40, 26);
+          ctx.drawImage(opt.px.rubble, x - 27, y - 18, 54, 35);   /* ГФ18a: крупнее */
           ctx.restore();
           break;
         }

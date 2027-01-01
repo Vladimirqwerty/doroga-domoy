@@ -5115,17 +5115,25 @@
       ctx.fillStyle = d < 80 ? '#b8e6a0' : '#9fb8a4';
       ctx.fillText(NAME[p.kind] || '❓', sx, sy - 21 + bob);
     }
-    /* ГФ18: подписи ресурсных куч — «не понятно что это» (юзер) */
+    /* ГФ18: подписи ресурсных куч — «не понятно что это» (юзер); ГФ18a: дальний маркер с иконкой */
     ctx.font = 'bold 11px system-ui';
     for (const p of state.piles) {
       if (p.dead) continue;
       const d = dist(p.x, p.y, player.x, player.y);
-      if (d > 78) continue;
+      if (d > 200) continue;
       const sx = p.x - cam.x, sy = p.y - cam.y;
       if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
       const nm = PILES[p.t] && PILES[p.t].n;
       if (!nm) continue;
       const bob = Math.sin(state.t * 2.2 + p.x) * 2;
+      const ico = nm.split(' ')[0];   /* эмодзи-иконка ресурса — видна издалека */
+      if (d > 115) {
+        /* дальняя зона: только иконка-пузырёк */
+        ctx.font = '13px system-ui';
+        ctx.fillText(ico, sx, sy - 20 + bob);
+        ctx.font = 'bold 11px system-ui';
+        continue;
+      }
       ctx.fillStyle = 'rgba(12,18,14,.78)';
       ctx.strokeStyle = d < 55 ? 'rgba(126,224,129,.7)' : 'rgba(126,224,129,.35)';
       ctx.lineWidth = 1;
