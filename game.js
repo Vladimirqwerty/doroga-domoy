@@ -5312,9 +5312,13 @@
     const dx = -Math.cos(sa) * 12, dy = 6 + Math.abs(Math.sin(sa)) * 5;
     const m = 110, x0 = cam.x - m, x1 = cam.x + W + m, y0 = cam.y - m, y1 = cam.y + H + m;
     for (const s of state.structs) {
-      const px = s.x * TILE, py = s.y * TILE;
-      if (px + TILE < x0 || px > x1 || py + TILE < y0 || py > y1) continue;
-      ART.softShadow(ctx, px + TILE * 0.5 + dx, py + TILE * 0.95 + dy, TILE * 0.52, TILE * 0.22, alpha);
+      /* ГФ17: блокираторы и стены не рисуют дневные тени (клетки и так непроходимы, тени «пятна» вводили в заблуждение) */
+      if (s.type === 'hut_part' || s.type === 'medpost_part' || s.type === 'wall_wood' || s.type === 'wall_metal' || s.type === 'door') continue;
+      let cx0 = s.x * TILE + TILE * 0.5, cy0 = s.y * TILE + TILE * 0.95, rw = TILE * 0.52, rh = TILE * 0.22;
+      if (s.type === 'hut') { cx0 = s.x * TILE + TILE * 0.5; cy0 = s.y * TILE + TILE * 1.45; rw = TILE * 1.5; rh = TILE * 0.3; }   /* footprint 3×3 */
+      else if (s.type === 'medpost') { cx0 = s.x * TILE + TILE; cy0 = s.y * TILE + TILE * 1.45; rw = TILE * 1.0; rh = TILE * 0.3; }   /* 2×2 */
+      if (cx0 + rw < x0 || cx0 - rw > x1 || cy0 + rh < y0 || cy0 - rh > y1) continue;
+      ART.softShadow(ctx, cx0 + dx, cy0 + dy, rw, rh, alpha);
     }
   }
 
