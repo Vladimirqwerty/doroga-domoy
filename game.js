@@ -5086,6 +5086,37 @@
   }
 
   /* подсказка «✉ Записка» — рисуется поверх ночной темноты, чтобы её было видно */
+  /* ГФ18d: подписи/маркеры ресурсных куч — отдельная функция (не зависит от drawNoteHints,
+     rect вместо roundRect — совместимость с мобильным WebView) */
+  function drawPileHints() {
+    ctx.font = 'bold 11px system-ui';
+    for (const p of state.piles) {
+      if (p.dead) continue;
+      const d = dist(p.x, p.y, player.x, player.y);
+      if (d > 200) continue;
+      const sx = p.x - cam.x, sy = p.y - cam.y;
+      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+      const nm = PILES[p.t] && PILES[p.t].n;
+      if (!nm) continue;
+      const bob = Math.sin(state.t * 2.2 + p.x) * 2;
+      const ico = nm.split(' ')[0];
+      if (d > 115) {
+        ctx.font = '13px system-ui';
+        ctx.fillText(ico, sx, sy - 20 + bob);
+        ctx.font = 'bold 11px system-ui';
+        continue;
+      }
+      ctx.fillStyle = 'rgba(12,18,14,.78)';
+      ctx.strokeStyle = d < 55 ? 'rgba(126,224,129,.7)' : 'rgba(126,224,129,.35)';
+      ctx.lineWidth = 1;
+      ctx.fillRect(sx - 42, sy - 36 + bob, 84, 16);
+      ctx.strokeRect(sx - 42, sy - 36 + bob, 84, 16);
+      ctx.fillStyle = d < 55 ? '#b8e6a0' : '#9fb8a4';
+      ctx.fillText(nm, sx, sy - 23 + bob);
+    }
+    ctx.textAlign = 'left';
+  }
+  /* подписи куч (вызов отдельный — надёжность) */
   function drawNoteHints() {
     ctx.font = 'bold 12px system-ui';
     ctx.textAlign = 'center';
@@ -5116,33 +5147,7 @@
       ctx.fillStyle = d < 80 ? '#b8e6a0' : '#9fb8a4';
       ctx.fillText(NAME[p.kind] || '❓', sx, sy - 21 + bob);
     }
-    /* ГФ18: подписи ресурсных куч — «не понятно что это» (юзер); ГФ18a: дальний маркер с иконкой */
-    ctx.font = 'bold 11px system-ui';
-    for (const p of state.piles) {
-      if (p.dead) continue;
-      const d = dist(p.x, p.y, player.x, player.y);
-      if (d > 200) continue;
-      const sx = p.x - cam.x, sy = p.y - cam.y;
-      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
-      const nm = PILES[p.t] && PILES[p.t].n;
-      if (!nm) continue;
-      const bob = Math.sin(state.t * 2.2 + p.x) * 2;
-      const ico = nm.split(' ')[0];   /* эмодзи-иконка ресурса — видна издалека */
-      if (d > 115) {
-        /* дальняя зона: только иконка-пузырёк */
-        ctx.font = '13px system-ui';
-        ctx.fillText(ico, sx, sy - 20 + bob);
-        ctx.font = 'bold 11px system-ui';
-        continue;
-      }
-      ctx.fillStyle = 'rgba(12,18,14,.78)';
-      ctx.strokeStyle = d < 55 ? 'rgba(126,224,129,.7)' : 'rgba(126,224,129,.35)';
-      ctx.lineWidth = 1;
-      ctx.beginPath(); ctx.roundRect(sx - 42, sy - 34 + bob, 84, 16, 7); ctx.fill(); ctx.stroke();
-      ctx.fillStyle = d < 55 ? '#b8e6a0' : '#9fb8a4';
-      ctx.fillText(nm, sx, sy - 22 + bob);
-    }
-    ctx.textAlign = 'left';
+ctx.textAlign = 'left';
   }
 
   /* R3: торговцы в мире — человечки с мешком (мировые координаты, вызов внутри translate камеры) */
@@ -5753,6 +5758,7 @@
       ART.ell(ctx, dx, dy - 2, 3, 3, '#e8f6ff');
     }
     drawNoteHints();
+    drawPileHints();
     drawNpcHints();
     drawTraderHints();
     // костёр выживших (точка встречи) — экранные координаты с вычетом камеры
