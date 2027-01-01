@@ -22,6 +22,7 @@
     return (state.campaign && state.campaign.act1) ? Math.max(4, Math.round(base * 0.5)) : base;
   };
   const SAVE_KEY = 'zs_v1';
+  const CACHE_LABEL = 'v52';   /* ГФ18b: показываем в меню — сверка обновлений (правило: bump при каждом деплое кода) */
   const PLAYER_SPEED = 168, BUILD_RANGE = 195;
   const MELEE_DMG = 46, MELEE_RANGE = 68, MELEE_CD = 0.42;
   const HIT_STOP_T = 0.07, HIT_STOP_SCALE = 0.15;   // V: стоп-кадр на тяжёлых киллах
@@ -6294,12 +6295,16 @@
     state.paintCells = null;
   }
   /* Скрытый отладочный канал для автотестов */
+  function showSwVersion() {
+    const el2 = document.getElementById('swVer');
+    if (el2) el2.textContent = CACHE_LABEL;
+  }
   function initDebug() {
     const d = document.createElement('div');
     d.id = 'dbg'; d.style.display = 'none';
     document.body.appendChild(d);
   }
-  function dumpDebug() {
+  function dumpDebug() { showSwVersion();
     const d = $('dbg');
     if (!d) return;
     d.textContent = JSON.stringify({
