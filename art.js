@@ -692,8 +692,8 @@ case 'hut': {
           const cxh = x + TILE * 0.5;
           const k = TILE / 21;                       // 96px кадр → ~164px, контент ~3T ширины
           const dw = 96 * k, dh = 96 * k;
-          const dx = cxh - dw / 2, dy = y + TILE * 1.75 - dh;   // низ спрайта на уровне земли
-          softShadow(ctx, cxh, y + TILE * 1.55, TILE * 1.5, TILE * 0.2, 0.32);   /* ГФ16c: тень СТРОГО в footprint 3×3 — не вылезает на проход */
+          const dx = cxh - dw / 2, dy = y + TILE * 3 - dh;   /* ГФ19: низ спрайта = низ footprint 3×3 (было смещение вверх на ~1.2 клетки) */
+          softShadow(ctx, cxh, y + TILE * 1.5 + 6, TILE * 1.45, TILE * 0.22, 0.32);   /* тень в footprint */
           ctx.save();
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(opt.px.hut, 0, 0, 96, 96, dx, dy, dw, dh);   /* hut.png — одиночный кадр 96×96 (не лист!) */
@@ -965,8 +965,8 @@ case 'hut': {
           const bwm = TILE * 2.9, bhm = TILE * 1.6;
           const k = TILE / 25;                       // 96px кадр → ~138px
           const dw = 96 * k, dh = 96 * k;
-          const dx = bxm + bwm * 0.5 - dw / 2, dy = bym + bhm + TILE * 0.15 - dh;   // низ на уровне земли
-          softShadow(ctx, bxm + bwm * 0.5, bym + bhm + TILE * 0.12, bwm * 0.34, TILE * 0.14, 0.32);   /* ГФ16c: тень в границах 2×2 footprint */
+          const dx = bxm + bwm * 0.5 - dw / 2, dy = y + TILE * 2 - dh;   /* ГФ19: низ спрайта = низ footprint 2×2 */
+          softShadow(ctx, bxm + bwm * 0.5, y + TILE + 4, bwm * 0.34, TILE * 0.14, 0.32);   /* тень в footprint */
           ctx.save();
           ctx.imageSmoothingEnabled = false;
           ctx.drawImage(opt.px.medpost, 0, 0, 96, 96, dx, dy, dw, dh);
