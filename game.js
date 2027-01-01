@@ -182,7 +182,8 @@
     swamp:  ['bush', 'tree', 'rubble', 'crate', 'crate', 'bush']
   };
   /* Э4: сектор Акта 1 — лес + источники химии (аптечные ящики, остовы). Химии нет в прологе/песочнице */
-  const ACT1_MIX = ['tree', 'tree', 'tree', 'bush', 'bush', 'rubble', 'medbox', 'wreckPile'];
+  /* ГФ18: medbox реже (юзер: «аптечек слишком много») */
+  const ACT1_MIX = ['tree', 'tree', 'tree', 'bush', 'bush', 'rubble', 'wreckPile', 'crate'];
   function regionAt(cx, cy) {
     // неровные границы — локации не выглядят квадратами на карте
     let wob = Math.sin(cx * 0.62) * 1.5 + Math.cos(cy * 0.55) * 1.5 + Math.sin((cx - cy) * 0.33) * 1.1;
@@ -203,13 +204,12 @@
   /* ==================== РЕСУРСНЫЕ ТОЧКИ ==================== */
   /* res — через сколько секунд точка восстанавливается (бесконечный ресурс) */
   const PILES = {
-    rubble: { hp: 2, res: 10, yield: { scrap: 4 }, r: 17 },
-    tree:   { hp: 3, res: 22, yield: { wood: 3 }, r: 16 },
-    bush:   { hp: 2, res: 12, yield: { food: 2 }, r: 14 },
-    crate:  { hp: 2, res: 20, yield: { elec: 2 }, r: 15 },
-    /* Э4: источники химии — только Акту 1 (ACT1_MIX). Статичный yield: детерминизм, как у всех куч */
-    medbox:    { hp: 2, res: 90, yield: { chem: 2 }, r: 15 },
-    wreckPile: { hp: 2, res: 90, yield: { chem: 1, scrap: 2 }, r: 17 }
+    rubble:  { n: '⚙ Металлолом', hp: 2, res: 10, yield: { scrap: 4 }, r: 17 },
+    tree:    { n: '🪵 Дерево', hp: 3, res: 22, yield: { wood: 3 }, r: 16 },
+    bush:    { n: '🍎 Ягоды', hp: 2, res: 12, yield: { food: 2 }, r: 14 },
+    crate:   { n: '📦 Ящик (электроника)', hp: 2, res: 20, yield: { elec: 2 }, r: 15 },
+    medbox:  { n: '🧰 Ящик медикаментов', hp: 2, res: 90, yield: { chem: 2 }, r: 15 },
+    wreckPile: { n: '🚗 Хлам машины', hp: 2, res: 90, yield: { chem: 1, scrap: 2 }, r: 17 }
   };
   /* Электроника — редкий ресурс: только из ящиков. Чтобы она не кончилась,
      добавлен «Разборщик»: он перерабатывает хлам в электронику со временем. */
@@ -5115,6 +5115,24 @@
       ctx.fillStyle = d < 80 ? '#b8e6a0' : '#9fb8a4';
       ctx.fillText(NAME[p.kind] || '❓', sx, sy - 21 + bob);
     }
+    /* ГФ18: подписи ресурсных куч — «не понятно что это» (юзер) */
+    ctx.font = 'bold 11px system-ui';
+    for (const p of state.piles) {
+      if (p.dead) continue;
+      const d = dist(p.x, p.y, player.x, player.y);
+      if (d > 78) continue;
+      const sx = p.x - cam.x, sy = p.y - cam.y;
+      if (sx < -40 || sx > W + 40 || sy < -40 || sy > H + 40) continue;
+      const nm = PILES[p.t] && PILES[p.t].n;
+      if (!nm) continue;
+      const bob = Math.sin(state.t * 2.2 + p.x) * 2;
+      ctx.fillStyle = 'rgba(12,18,14,.78)';
+      ctx.strokeStyle = d < 55 ? 'rgba(126,224,129,.7)' : 'rgba(126,224,129,.35)';
+      ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.roundRect(sx - 42, sy - 34 + bob, 84, 16, 7); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = d < 55 ? '#b8e6a0' : '#9fb8a4';
+      ctx.fillText(nm, sx, sy - 22 + bob);
+    }
     ctx.textAlign = 'left';
   }
 
@@ -6192,7 +6210,12 @@
           if (!cellInRange(cc[0], cc[1])) { reason = 'Слишком далеко — подойди ближе'; break; }
           reason = 'Не получилось поставить';
         }
-        if (done) toast('✓ ' + it.n + (done > 1 ? ' ×' + done : ''));
+        if (done) {
+          toast('✓ ' + it.n + (done > 1 ? ' ×' + done : ''));
+          /* ГФ18: одноразовые постройки (не стены) — призрак гаснет после постановки,
+             иначе зелёный каркас «висит» на карте и читается как непонятный квадрат (юзер) */
+          if (it.cat !== 'walls') { state.build = null; state.paintCells = null; updateHint(); }
+        }
         else if (miss) toast('Не хватает: ' + miss.join(', '));
         else toast(reason || 'Не получилось поставить');
         state.paintCells = null;

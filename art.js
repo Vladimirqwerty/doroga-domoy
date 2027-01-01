@@ -990,12 +990,7 @@ case 'hut': {
             ctx.fillStyle = wg;
             ctx.beginPath(); ctx.arc(wxx, wyy, TILE * 0.9, 0, 6.2832); ctx.fill();
           }
-          // каталка-носилки у входа: рама + колёса + валик
-          ctx.strokeStyle = '#8d959b'; ctx.lineWidth = 2;
-          ctx.strokeRect(bxm + bwm * 1.04, bym + bhm * 0.62, TILE * 0.5, TILE * 0.16);
-          ell(ctx, bxm + bwm * 1.07, bym + bhm * 0.82, 3, 3, '#3a4046');
-          ell(ctx, bxm + bwm * 1.27, bym + bhm * 0.82, 3, 3, '#3a4046');
-          ell(ctx, bxm + bwm * 1.29, bym + bhm * 0.58, 5, 3.4, '#dfe5e8');
+          /* ГФ18 (юзер): «нарисованная тележка» убрана из пиксельного медпункта */
           break;
         }
         const bx = x - TILE * 0.12, by = y - TILE * 0.85;
